@@ -1,0 +1,32 @@
+# Node
+node_modules/
+dist/
+coverage/
+.eslintcache
+.parcel-cache/
+*.log
+
+# Env
+.env
+*.env.local
+*.env.*.local
+
+# Prisma
+**/prisma/dev.db*
+**/prisma/*.db
+
+# Vite
+.vite/
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
+
+
