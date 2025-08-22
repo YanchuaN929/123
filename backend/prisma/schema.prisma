@@ -13,7 +13,81 @@ model User {
 	passwordHash String
 	name         String?
 	roleLevel    Int      @default(1) // 1..5
+	isActive     Boolean  @default(true)
+	lastLoginAt  DateTime?
 	createdAt    DateTime @default(now())
+	updatedAt    DateTime @updatedAt
+	albums       Album[]
+	opinions     Opinion[] @relation("UserOpinions")
+	reviews      ReviewRecord[] @relation("UserReviews")
+    auditLogs    AuditLog[] @relation("AuditActor")
+}
+
+
+model Album {
+	id           Int       @id @default(autoincrement())
+	code         String
+	projectNo    String
+	plant        String
+	createdById  Int
+	createdAt    DateTime  @default(now())
+	updatedAt    DateTime  @updatedAt
+
+	createdBy    User      @relation(fields: [createdById], references: [id])
+	drawings     Drawing[]
+}
+
+model Drawing {
+	id        Int       @id @default(autoincrement())
+	albumId   Int
+	code      String
+	name      String
+	status    String
+	createdAt DateTime  @default(now())
+	updatedAt DateTime  @updatedAt
+
+	album     Album     @relation(fields: [albumId], references: [id])
+	opinions  Opinion[]
+	reviews   ReviewRecord[]
+}
+
+model Opinion {
+	id               Int      @id @default(autoincrement())
+	drawingId        Int
+	authorId         Int
+	authorRoleLevel  Int
+	content          String
+	createdAt        DateTime @default(now())
+
+	drawing          Drawing  @relation(fields: [drawingId], references: [id])
+	author           User     @relation("UserOpinions", fields: [authorId], references: [id])
+}
+
+model ReviewRecord {
+	id         Int      @id @default(autoincrement())
+	drawingId  Int
+	authorId   Int
+	roleLevel  Int
+	note       String
+	createdAt  DateTime @default(now())
+
+	drawing    Drawing  @relation(fields: [drawingId], references: [id])
+	author     User     @relation("UserReviews", fields: [authorId], references: [id])
+}
+
+model AuditLog {
+	id        Int      @id @default(autoincrement())
+	userId    Int
+	action    String
+	resource  String
+	targetId  Int
+	result    String
+	timestamp DateTime @default(now())
+
+	actor User @relation("AuditActor", fields: [userId], references: [id])
+
+	@@index([userId])
+	@@index([action])
 }
 
 

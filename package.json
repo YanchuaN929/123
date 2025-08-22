@@ -15,7 +15,9 @@
     "build": "npm -w frontend run build && npm -w backend run build",
     "start": "npm -w backend run start",
     "test": "npm -w frontend run test && npm -w backend run test",
-    "test:py": "cd python && pytest -q",
+    "test:py": "cd python && (if exist .venv\\Scripts\\python.exe (.venv\\Scripts\\python.exe -m pytest -q) else (pytest -q))",
+    "test:py:reports": "cd python && (if exist .venv\\Scripts\\python.exe (.venv\\Scripts\\python.exe -m pytest -q --junitxml ..\\reports\\python-pytest.xml) else (pytest -q --junitxml ..\\reports\\python-pytest.xml))",
+    "test:reports": "node -e \"require('fs').mkdirSync('reports',{recursive:true});\" && npm -w frontend run test:reports && npm -w backend run test:reports && npm run test:py:reports",
     "test:all": "npm run test && npm run test:py"
   }
 }

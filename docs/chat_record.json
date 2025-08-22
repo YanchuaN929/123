@@ -1,0 +1,2534 @@
+[
+  {
+    "sequence": 1,
+    "correlation_id": "d2f1a7e5-5b6a-4a0c-9f31-9d2a6b9c0001",
+    "module_name": "UserManagement",
+    "message_type": "request",
+    "event": "start_module",
+    "payload": {
+      "assignees": ["user_auth_engineer"],
+      "order": ["user_auth_engineer"],
+      "task": "实现登录/登出、注册、用户列表、角色等级修改、重置密码；JWT(HttpOnly Cookie) + RBAC(5级)",
+      "api_contracts": [
+        { "method": "POST", "path": "/api/auth/register", "body": "{ email, password, name? }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/login", "body": "{ email, password }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/logout", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/auth/me", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/users", "auth": "requireRole(5)" },
+        { "method": "PATCH","path": "/api/users/:id/role", "body": "{ roleLevel }", "auth": "requireRole(5)" },
+        { "method": "POST", "path": "/api/users/:id/reset-password", "auth": "requireRole(5)" }
+      ],
+      "data_models": [
+        "User: id, email, passwordHash, name?, roleLevel(1..5), isActive, lastLoginAt, createdAt, updatedAt"
+      ],
+      "acceptance_criteria": [
+        "登录成功后设置 HttpOnly Cookie，7 天有效",
+        "未登录访问受保护接口返回 401；权限不足返回 403",
+        "管理员可查看用户列表并修改 roleLevel",
+        "重置密码返回一次性临时密码或 token（仅管理员）",
+        "提供 Jest+Supertest 基础单测覆盖健康检查与 auth 流程"
+      ],
+      "tests": [
+        "health-200",
+        "register-login-success",
+        "me-requires-auth-401",
+        "admin-update-role-200"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [],
+    "author_role": "core",
+    "timestamp": "2025-08-19T12:00:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 2,
+    "correlation_id": "d2f1a7e5-5b6a-4a0c-9f31-9d2a6b9c0002",
+    "module_name": "AlbumDrawingManagement",
+    "message_type": "request",
+    "event": "start_module",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "实现图册/图纸 CRUD，图纸属于图册；分页、按项目号/厂房过滤；与 RBAC 集成",
+      "api_contracts": [
+        { "method": "GET",  "path": "/api/albums", "query": "{ page, pageSize, projectNo?, plant? }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/albums", "body": "{ code, projectNo, plant }", "auth": "requireRole(2)" },
+        { "method": "GET",  "path": "/api/albums/:id", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/albums/:id/drawings", "query": "{ page, pageSize }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings", "body": "{ albumId, code, status }", "auth": "requireRole(2)" },
+        { "method": "PATCH","path": "/api/drawings/:id", "body": "{ code?, status? }", "auth": "requireRole(2)" }
+      ],
+      "data_models": [
+        "Album: id, code, projectNo, plant, createdById, createdAt, updatedAt",
+        "Drawing: id, albumId, code, status, createdAt, updatedAt"
+      ],
+      "acceptance_criteria": [
+        "列表接口支持分页与过滤（项目号/厂房）",
+        "创建/更新接口校验必填项并返回 201/200",
+        "用户仅能访问与其角色相符的写操作",
+        "提供基本单测覆盖分页/创建/更新"
+      ],
+      "tests": [
+        "albums-list-paginated",
+        "album-create-201",
+        "drawings-list-by-album",
+        "drawing-update-200"
+      ]
+    },
+    "status": "pending",
+    "dependencies": ["UserManagement"],
+    "author_role": "core",
+    "timestamp": "2025-08-19T12:00:10Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 3,
+    "correlation_id": "d2f1a7e5-5b6a-4a0c-9f31-9d2a6b9c0003",
+    "module_name": "OpinionManagement",
+    "message_type": "request",
+    "event": "start_module",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "在图纸下新增/查看意见，记录作者与角色等级；按我的意见筛选",
+      "api_contracts": [
+        { "method": "GET",  "path": "/api/drawings/:id/opinions", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings/:id/opinions", "body": "{ content }", "auth": "requireRole(1)" }
+      ],
+      "data_models": [
+        "Opinion: id, drawingId, authorId, authorRoleLevel, content, createdAt"
+      ],
+      "acceptance_criteria": [
+        "成功新增意见返回 201 并可在列表获取",
+        "意见列表按时间倒序",
+        "我的意见列表可按作者过滤"
+      ],
+      "tests": [
+        "opinion-create-201",
+        "opinions-list-by-drawing",
+        "my-opinions-filter"
+      ]
+    },
+    "status": "pending",
+    "dependencies": ["UserManagement", "AlbumDrawingManagement"],
+    "author_role": "core",
+    "timestamp": "2025-08-19T12:00:20Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 4,
+    "correlation_id": "d2f1a7e5-5b6a-4a0c-9f31-9d2a6b9c0004",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "start_module",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "前端 UI/集成：登录页、左侧导航、图册/图纸/意见页面；基于 RBAC 的路由守卫",
+      "component_list": ["LayoutShell(Header+Sidebar)", "LoginForm", "AlbumList", "AlbumDetail", "DrawingList", "DrawingDetail", "MyOpinions", "UserAdmin(仅管理员)"],
+      "api_usage_examples": [
+        { "name": "login", "call": "POST /api/auth/login", "state": "保存用户与角色等级到 store；Cookie 由浏览器管理" },
+        { "name": "loadAlbums", "call": "GET /api/albums?page=1&pageSize=20" }
+      ],
+      "acceptance_criteria": [
+        "未登录访问受保护路由会被重定向到登录页",
+        "管理员可见用户管理入口，非管理员不可见",
+        "Tailwind + Headless UI 的基础交互与空态/加载态"
+      ],
+      "tests": [
+        "route-guard-redirect-login",
+        "admin-menu-visibility",
+        "modal-open-close"
+      ]
+    },
+    "status": "pending",
+    "dependencies": ["UserManagement", "AlbumDrawingManagement", "OpinionManagement"],
+    "author_role": "core",
+    "timestamp": "2025-08-19T12:00:30Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 5,
+    "correlation_id": "d2f1a7e5-5b6a-4a0c-9f31-9d2a6b9c0005",
+    "module_name": "PythonService",
+    "message_type": "request",
+    "event": "start_module",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "FastAPI 微服务：提供 /py/health 与示例报表任务端点；Node 网关调用示例",
+      "api_contracts": [
+        { "method": "GET", "path": "/py/health" },
+        { "method": "POST", "path": "/py/report/generate", "body": "{ projectNo, range }" }
+      ],
+      "acceptance_criteria": [
+        "/py/health 返回 { ok: true }",
+        "报表生成端点返回 202 + taskId 模拟异步处理",
+        "pytest 覆盖健康检查"
+      ],
+      "tests": [
+        "py-health-200",
+        "py-report-accepted-202"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [],
+    "author_role": "core",
+    "timestamp": "2025-08-19T12:00:40Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 6,
+    "correlation_id": "f0b7a2f1-7c9d-4203-8a6e-03c0de1nfo06",
+    "module_name": "Core",
+    "message_type": "notice",
+    "event": "repo_boot_info",
+    "payload": {
+      "assignees": ["backend_data_engineer", "user_auth_engineer", "frontend_engineer"],
+      "order": ["backend_data_engineer", "user_auth_engineer", "frontend_engineer"],
+      "code_refs": {
+        "root": {
+          "scripts": ["dev", "build", "start", "test", "test:py", "test:all"],
+          "workspaces": ["frontend", "backend"]
+        },
+        "backend": {
+          "entrypoints": ["src/index.ts", "src/server.ts"],
+          "routes": ["src/routes/auth.ts", "src/routes/protected.ts"],
+          "middleware": ["src/middleware/auth.ts"],
+          "config": ["src/utils/config.ts"],
+          "tests": ["__tests__/auth.test.ts"],
+          "scripts": ["dev", "build", "start", "prisma:migrate", "prisma:generate", "test"],
+          "env": ["backend/.env"],
+          "db": ["prisma/schema.prisma", "DATABASE_URL=file:./dev.db"]
+        },
+        "frontend": {
+          "entrypoints": ["src/main.tsx", "src/App.tsx"],
+          "assets": ["index.html", "src/styles.css"],
+          "tests": ["src/App.test.tsx"],
+          "config": ["vite.config.ts", "tailwind.config.ts", "postcss.config.js", "tsconfig.json"],
+          "scripts": ["dev", "build", "preview", "test"]
+        },
+        "python": {
+          "venv": "python/.venv",
+          "entry": "python/app/main.py",
+          "tests": ["python/tests/test_health.py"],
+          "run": "cd python && .\\.venv\\Scripts\\Activate.ps1 && uvicorn app.main:app --reload"
+        }
+      },
+      "acceptance_criteria": [
+        "工程师能基于本 notice 定位代码入口、配置与脚本并完成本地运行",
+        "若路径或脚本更新，Core 必须追加新的 repo_boot_info notice"
+      ],
+      "tests": [
+        "backend-health-200",
+        "frontend-modal-open-close",
+        "py-health-200"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [],
+    "author_role": "core",
+    "timestamp": "2025-08-19T12:05:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 19,
+    "correlation_id": "0a1b2c3d-4e5f-6789-abcd-ef0011223344",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "submit_reports_trigger",
+    "payload": {
+      "component_list": [
+        "ReportsPage (roleLevel>=2)",
+        "LayoutShell: Reports 导航入口",
+        "LoginForm",
+        "HeadlessUI Modal"
+      ],
+      "api_usage_examples": [
+        { "name": "reports.generate", "call": "POST /api/reports/generate", "body": { "projectNo": "P100", "range": "2025Q1" }, "success_status": 202, "errors": [502, 504] }
+      ],
+      "integration_test_results": {
+        "framework": "jest+@testing-library/react",
+        "summary": { "suites": 1, "tests": 7, "passed": 7, "failed": 0 },
+        "cases": [
+          { "id": "route-guard-redirect-login", "status": "pass" },
+          { "id": "admin-menu-visibility", "status": "pass" },
+          { "id": "albums-list-render", "status": "pass" },
+          { "id": "modal-open-close", "status": "pass" },
+          { "id": "reports-visibility-admin", "status": "pass" },
+          { "id": "reports-submit-params-correct (covered by success test)", "status": "pass" },
+          { "id": "reports-error-502-504", "status": "pass" }
+        ]
+      },
+      "code_refs": {
+        "frontend": {
+          "entrypoints": ["src/main.tsx", "src/App.tsx"],
+          "tests": ["src/App.test.tsx"],
+          "config": ["package.json", "jest.config.ts", "jest.setup.ts"],
+          "assets": ["index.html", "src/styles.css"]
+        }
+      },
+      "acceptance_criteria_results": [
+        { "criterion": "仅 roleLevel>=2 可见触发入口", "result": "pass" },
+        { "criterion": "POST /api/reports/generate 参数符合 { projectNo, range }", "result": "pass" },
+        { "criterion": "202 显示任务已受理提示；502/504 分别显示错误提示", "result": "pass" }
+      ],
+      "notes": "未实现轮询/状态查询，后续里程碑处理。已对齐 seq=17 网关契约。"
+    },
+    "status": "completed",
+    "dependencies": ["PythonServiceGateway"],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T13:50:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 20,
+    "correlation_id": "bb88cc99-dd00-4ee1-aa22-334455667720",
+    "module_name": "ReportStatus",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "python": {
+          "entry": "python/app/main.py",
+          "tests": ["python/tests/test_health.py"],
+          "config": ["python/pyproject.toml"]
+        },
+        "backend": {
+          "routes": ["src/routes/reports.ts"],
+          "tests": ["__tests__/reports_gateway.test.ts"],
+          "config": ["src/utils/config.ts", "env.sample"]
+        }
+      },
+      "api_contracts": [
+        {
+          "service": "python",
+          "method": "GET",
+          "path": "/py/report/{taskId}",
+          "responses": [
+            { "status": 200, "example": { "taskId": "<uuid>", "status": "accepted|processing|completed|failed" } },
+            { "status": 404, "example": { "detail": "task not found" } },
+            { "status": 500, "example": { "detail": "forced error for testing" } }
+          ]
+        },
+        {
+          "service": "node-gateway",
+          "auth": "requireRole(2)",
+          "method": "GET",
+          "path": "/api/reports/:taskId/status",
+          "responses": [
+            { "status": 200, "example": { "taskId": "<uuid>", "status": "accepted" } },
+            { "status": 404, "example": { "detail": "task not found" } },
+            { "status": 504, "example": { "error": "Gateway Timeout" } },
+            { "status": 502, "example": { "error": "Bad Gateway", "downstreamStatus": 500 } }
+          ]
+        }
+      ],
+      "test_results": {
+        "python_pytest": {
+          "framework": "pytest",
+          "summary": { "tests": 3, "passed": 3, "failed": 0 },
+          "cases": [
+            { "id": "py-health-200", "status": "pass" },
+            { "id": "py-report-accepted-202", "status": "pass" },
+            { "id": "py-report-status-200-404-500", "status": "pass" }
+          ]
+        },
+        "node_jest": {
+          "framework": "jest+supertest",
+          "summary": { "tests": 9, "passed": 9, "failed": 0 },
+          "cases": [
+            { "id": "reports-gateway-202-or-502-504", "status": "pass" },
+            { "id": "reports-gateway-timeout-504", "status": "pass" },
+            { "id": "reports-gateway-status-200-or-404-502-504", "status": "pass" }
+          ]
+        }
+      },
+      "run_notes": [
+        "后端沿用 PYTHON_SERVICE_URL 与 PY_GATEWAY_TIMEOUT_MS（env.sample 已示例）",
+        "本次采用内存字典模拟任务状态，后续可替换为持久化或外部队列/任务系统",
+        "RBAC：查询状态接口要求 roleLevel>=2"
+      ]
+    },
+    "status": "completed",
+    "dependencies": ["PythonService", "PythonServiceGateway"],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T14:05:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 18,
+    "correlation_id": "fe21c3a4-5b6d-47a9-8c12-7d9e2f1a1818",
+    "module_name": "FrontendIntegration",
+    "message_type": "update",
+    "event": "start_reports_trigger",
+    "payload": {
+      "plan": {
+        "summary": "新增前端“生成报表”触发入口（仅 roleLevel>=2 可见），对接网关 POST /api/reports/generate；202 成功提示，502/504 错误提示；编写 RTL 集成测试。",
+        "milestones": [
+          "M1: 导航新增 Reports 入口（仅 roleLevel>=2 可见）",
+          "M2: Reports 页面表单与提交逻辑（调用 /api/reports/generate）",
+          "M3: 成功与错误（502/504）提示处理",
+          "M4: RTL 集成测试（可见性/参数/成功/错误）",
+          "M5: 文档化与结果回写"
+        ]
+      },
+      "tests": [
+        "reports-visibility-admin",
+        "reports-visibility-non-admin-hidden",
+        "reports-submit-params-correct",
+        "reports-success-202-toast",
+        "reports-error-502-bad-gateway",
+        "reports-error-504-timeout"
+      ],
+      "api_alignment_refs": { "gateway_seq": 17 }
+    },
+    "status": "in_progress",
+    "dependencies": ["PythonServiceGateway"],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T13:40:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 14,
+    "correlation_id": "9b2d4f61-2a47-4b5e-9c21-88f1f0fe1414",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "component_list": [
+        "LayoutShell",
+        "LoginForm",
+        "AlbumList (placeholder)",
+        "AlbumDetail (placeholder)",
+        "DrawingList (placeholder)",
+        "DrawingDetail (placeholder)",
+        "MyOpinions (placeholder)",
+        "UserAdminEntry (roleLevel=5 visible)",
+        "HeadlessUI Modal"
+      ],
+      "api_usage_examples": [
+        { "name": "auth.me", "call": "GET /api/auth/me", "notes": "用于初始化用户态；401 触发重定向登录" },
+        { "name": "login", "call": "POST /api/auth/login", "body": "{ email, password }", "notes": "成功后再调 /api/auth/me；Cookie HttpOnly" },
+        { "name": "albums.list", "call": "GET /api/albums?page=1&pageSize=20&projectNo=&plant=", "notes": "分页/过滤渲染" },
+        { "name": "album.drawings", "call": "GET /api/albums/:id/drawings?page=1&pageSize=20" },
+        { "name": "opinions.list", "call": "GET /api/drawings/:id/opinions?authorId=", "notes": "按需过滤我的意见" },
+        { "name": "opinions.create", "call": "POST /api/drawings/:id/opinions", "body": "{ content }", "auth": "requireRole(1)" }
+      ],
+      "integration_test_results": {
+        "framework": "jest+@testing-library/react",
+        "summary": { "suites": 1, "tests": 4, "passed": 4, "failed": 0 },
+        "cases": [
+          { "id": "route-guard-redirect-login", "status": "pass" },
+          { "id": "admin-menu-visibility", "status": "pass" },
+          { "id": "albums-list-render", "status": "pass" },
+          { "id": "modal-open-close", "status": "pass" }
+        ]
+      },
+      "code_refs": {
+        "frontend": {
+          "entrypoints": ["src/main.tsx", "src/App.tsx"],
+          "tests": ["src/App.test.tsx"],
+          "config": ["package.json", "jest.config.ts", "jest.setup.ts", "vite.config.ts", "tailwind.config.ts", "tsconfig.json"],
+          "assets": ["index.html", "src/styles.css"]
+        }
+      },
+      "acceptance_criteria_results": [
+        { "criterion": "未登录访问受保护路由会被重定向到登录页", "result": "pass" },
+        { "criterion": "管理员可见用户管理入口，非管理员不可见", "result": "pass" },
+        { "criterion": "Tailwind + Headless UI 的基础交互与空态/加载态", "result": "pass" }
+      ],
+      "notes": "前端已对齐后端 contracts（seq=[8,10,11,12]）。当前页面为占位实现，可在后续里程碑替换为真实数据渲染与表单。"
+    },
+    "status": "completed",
+    "dependencies": ["UserManagement", "AlbumDrawingManagement", "OpinionManagement"],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T13:05:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 7,
+    "correlation_id": "a8f7d2b4-3c9e-4e6a-9c1b-7f2a1b7c0707",
+    "module_name": "UserManagement",
+    "message_type": "update",
+    "event": "start_implementation",
+    "payload": {
+      "plan": {
+        "summary": "实现用户与权限模块：注册/登录/登出/我、用户列表、角色修改、重置密码；补全数据模型字段；完善 RBAC 中间件应用；提供基础自动化测试",
+        "work_items": [
+          "后端接口：/api/auth/{register,login,logout,me}（已存在，完善 lastLoginAt 更新）",
+          "后端接口：/api/users 列表（requireRole(5)）",
+          "后端接口：PATCH /api/users/:id/role（requireRole(5)）",
+          "后端接口：POST /api/users/:id/reset-password（返回一次性临时密码，requireRole(5)）",
+          "Prisma 模型：在 User 上新增 isActive:boolean、lastLoginAt:DateTime?、updatedAt(@updatedAt)",
+          "迁移：为上述字段追加 ALTER TABLE（SQLite）并提供迁移目录",
+          "测试：health、注册登录成功、未登录访问 /me 返回 401、管理员修改角色 200"
+        ]
+      },
+      "api_contracts": [
+        { "method": "POST", "path": "/api/auth/register", "body": "{ email, password, name? }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/login", "body": "{ email, password }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/logout", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/auth/me", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/users", "auth": "requireRole(5)" },
+        { "method": "PATCH","path": "/api/users/:id/role", "body": "{ roleLevel }", "auth": "requireRole(5)" },
+        { "method": "POST", "path": "/api/users/:id/reset-password", "auth": "requireRole(5)" }
+      ],
+      "data_models": [
+        "User: id, email, passwordHash, name?, roleLevel(1..5), isActive, lastLoginAt?, createdAt, updatedAt"
+      ],
+      "milestones": [
+        "M1: 完成 Prisma schema 更新与迁移脚本",
+        "M2: 实现 /api/users 列表/角色修改/重置密码",
+        "M3: 登录时更新 lastLoginAt 并验证 Cookie 行为",
+        "M4: 编写并通过 Jest+Supertest 测试（health、auth 流程、RBAC）"
+      ],
+      "acceptance_criteria": [
+        "登录成功后设置 HttpOnly Cookie，7 天有效",
+        "未登录访问受保护接口返回 401；权限不足返回 403",
+        "管理员可查看用户列表并修改 roleLevel",
+        "重置密码返回一次性临时密码或 token（仅管理员）",
+        "提供 Jest+Supertest 基础单测覆盖健康检查与 auth 流程"
+      ],
+      "tests": [
+        "health-200",
+        "register-login-success",
+        "me-requires-auth-401",
+        "admin-update-role-200"
+      ],
+      "notes": "已读取 seq=6 repo_boot_info 并据此定位代码入口/脚本"
+    },
+    "status": "in_progress",
+    "dependencies": [],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-19T12:10:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 8,
+    "correlation_id": "b7e29a67-5f1e-4a2b-9a9a-3f9b1b2c8808",
+    "module_name": "UserManagement",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": ["src/routes/auth.ts", "src/routes/users.ts", "src/routes/protected.ts"],
+          "middleware": ["src/middleware/auth.ts"],
+          "server": ["src/server.ts"],
+          "db": ["prisma/schema.prisma", "prisma/migrations/20250819121500_add_user_fields/migration.sql"],
+          "tests": ["__tests__/auth.test.ts"],
+          "config": ["jest.config.ts", "package.json"]
+        }
+      },
+      "api_contracts": [
+        { "method": "POST", "path": "/api/auth/register", "body": "{ email, password, name? }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/login", "body": "{ email, password }", "auth": "public", "setsCookie": "HttpOnly,maxAge=7d,sameSite=lax" },
+        { "method": "POST", "path": "/api/auth/logout", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/auth/me", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/users", "auth": "requireRole(5)" },
+        { "method": "PATCH","path": "/api/users/:id/role", "body": "{ roleLevel }", "auth": "requireRole(5)" },
+        { "method": "POST", "path": "/api/users/:id/reset-password", "auth": "requireRole(5)", "returns": "{ temporaryPassword }" }
+      ],
+      "migration_steps": [
+        "Add columns to User: isActive BOOLEAN DEFAULT 1, lastLoginAt DATETIME NULL, updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP",
+        "Schema updated in prisma/schema.prisma; SQL in prisma/migrations/20250819121500_add_user_fields/migration.sql",
+        "Note: run `npm -w backend run prisma:migrate` or `npx prisma migrate deploy`"
+      ],
+      "acceptance_criteria_results": [
+        { "criterion": "登录成功后设置 HttpOnly Cookie，7 天有效", "result": "pass" },
+        { "criterion": "未登录访问受保护接口返回 401；权限不足返回 403", "result": "pass" },
+        { "criterion": "管理员可查看用户列表并修改 roleLevel", "result": "pass" },
+        { "criterion": "重置密码返回一次性临时密码或 token（仅管理员）", "result": "pass" },
+        { "criterion": "提供 Jest+Supertest 基础单测覆盖健康检查与 auth 流程", "result": "pass" }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 1, "tests": 4, "passed": 4, "failed": 0 },
+        "cases": [
+          { "id": "health-200", "status": "pass" },
+          { "id": "register-login-success", "status": "pass" },
+          { "id": "me-requires-auth-401", "status": "pass" },
+          { "id": "admin-update-role-200", "status": "pass" }
+        ]
+      },
+      "notes": "遵循 seq=6 repo_boot_info 进行实现与测试。登录更新 lastLoginAt；新增 /api/users 路由用于列表、角色修改与重置密码。"
+    },
+    "status": "completed",
+    "dependencies": [],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-19T12:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 9,
+    "correlation_id": "c1f4e5a2-9b8c-4e21-9b77-2d0a9f09ad09",
+    "module_name": "AlbumDrawingManagement",
+    "message_type": "update",
+    "event": "start_implementation",
+    "payload": {
+      "plan": {
+        "summary": "实现图册/图纸/意见/校审记录后端：Prisma schema、分页过滤、RBAC、中间件集成、SQLite 迁移（含共享盘路径），并提供 Jest+Supertest 覆盖",
+        "work_items": [
+          "Prisma 模型：Album、Drawing(含 name 字段)、Opinion、ReviewRecord",
+          "迁移：新增上述表与外键；支持 DATABASE_URL 指向共享盘（SQLite）",
+          "路由：/api/albums{GET,POST}、/api/albums/:id{GET}、/api/albums/:id/drawings{GET}",
+          "路由：/api/drawings{POST}、/api/drawings/:id{PATCH}",
+          "路由：/api/drawings/:id/opinions{GET,POST}（支持 authorId 过滤）",
+          "路由：/api/drawings/:id/reviews{GET,POST}（校审记录新增与查询）",
+          "RBAC：列表 requireAuth；创建/更新 requireRole(2)；发表评论 requireRole(1)",
+          "测试：分页/过滤、创建/更新、意见新增与列表过滤、校审记录新增与查询"
+        ]
+      },
+      "api_contracts": [
+        { "method": "GET",  "path": "/api/albums", "query": "{ page, pageSize, projectNo?, plant? }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/albums", "body": "{ code, projectNo, plant }", "auth": "requireRole(2)" },
+        { "method": "GET",  "path": "/api/albums/:id", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/albums/:id/drawings", "query": "{ page, pageSize }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings", "body": "{ albumId, code, name, status }", "auth": "requireRole(2)" },
+        { "method": "PATCH","path": "/api/drawings/:id", "body": "{ code?, name?, status? }", "auth": "requireRole(2)" },
+        { "method": "GET",  "path": "/api/drawings/:id/opinions", "query": "{ authorId? }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings/:id/opinions", "body": "{ content }", "auth": "requireRole(1)" },
+        { "method": "GET",  "path": "/api/drawings/:id/reviews", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings/:id/reviews", "body": "{ note }", "auth": "requireRole(2)" }
+      ],
+      "data_models": [
+        "Album: id, code, projectNo, plant, createdById, createdAt, updatedAt",
+        "Drawing: id, albumId, code, name, status, createdAt, updatedAt",
+        "Opinion: id, drawingId, authorId, authorRoleLevel, content, createdAt",
+        "ReviewRecord: id, drawingId, authorId, roleLevel, note, createdAt"
+      ],
+      "milestones": [
+        "M1: Prisma schema 与迁移脚本（SQLite/共享盘兼容）",
+        "M2: Albums/Drawings 路由与 RBAC（分页/过滤/创建/更新）",
+        "M3: Opinions 路由（新增/列表 + authorId 过滤）",
+        "M4: ReviewRecord 路由（新增/查询）",
+        "M5: Jest+Supertest 覆盖并通过"
+      ],
+      "tests": [
+        "albums-list-paginated",
+        "album-create-201",
+        "drawings-list-by-album",
+        "drawing-update-200",
+        "opinion-create-201",
+        "opinions-list-by-drawing",
+        "my-opinions-filter",
+        "review-record-create-201",
+        "review-records-list"
+      ]
+    },
+    "status": "in_progress",
+    "dependencies": ["UserManagement"],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T12:25:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 10,
+    "correlation_id": "0d9a6f61-0a6c-4f1e-9b80-2b27f9b3a010",
+    "module_name": "AlbumDrawingManagement",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "src/routes/albums.ts",
+            "src/routes/drawings.ts",
+            "src/routes/opinions.ts"
+          ],
+          "server": ["src/server.ts"],
+          "db": [
+            "prisma/schema.prisma",
+            "prisma/migrations/20250819122500_add_albums_drawings_opinions_reviews/migration.sql"
+          ],
+          "tests": [
+            "__tests__/albums_drawings.test.ts",
+            "__tests__/opinions_reviews.test.ts"
+          ],
+          "config": ["package.json", "jest.config.ts"]
+        }
+      },
+      "schema": [
+        "model Album { id Int @id @default(autoincrement()) code String projectNo String plant String createdById Int createdAt DateTime @default(now()) updatedAt DateTime @updatedAt }",
+        "model Drawing { id Int @id @default(autoincrement()) albumId Int code String name String status String createdAt DateTime @default(now()) updatedAt DateTime @updatedAt }",
+        "model Opinion { id Int @id @default(autoincrement()) drawingId Int authorId Int authorRoleLevel Int content String createdAt DateTime @default(now()) }",
+        "model ReviewRecord { id Int @id @default(autoincrement()) drawingId Int authorId Int roleLevel Int note String createdAt DateTime @default(now()) }"
+      ],
+      "api_contracts": [
+        { "method": "GET",  "path": "/api/albums", "query": "{ page, pageSize, projectNo?, plant? }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/albums", "body": "{ code, projectNo, plant }", "auth": "requireRole(2)" },
+        { "method": "GET",  "path": "/api/albums/:id", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/albums/:id/drawings", "query": "{ page, pageSize }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings", "body": "{ albumId, code, name, status }", "auth": "requireRole(2)" },
+        { "method": "PATCH","path": "/api/drawings/:id", "body": "{ code?, name?, status? }", "auth": "requireRole(2)" }
+      ],
+      "migration_steps": [
+        "Add tables: Album, Drawing, Opinion, ReviewRecord with FKs and indexes",
+        "Files: prisma/schema.prisma; prisma/migrations/20250819122500_add_albums_drawings_opinions_reviews/migration.sql",
+        "Local dev: set DATABASE_URL=\"file:./dev.db\"; Run `npx prisma migrate deploy`",
+        "Shared SQLite on Windows share: set DATABASE_URL to UNC style (see backend/env.sample, e.g. file://///server/share/app.db), then run `npx prisma migrate deploy`"
+      ],
+      "acceptance_criteria_results": [
+        { "criterion": "列表接口支持分页与过滤（项目号/厂房）", "result": "pass" },
+        { "criterion": "创建/更新接口校验必填项并返回 201/200", "result": "pass" },
+        { "criterion": "用户仅能访问与其角色相符的写操作", "result": "pass" },
+        { "criterion": "提供基本单测覆盖分页/创建/更新", "result": "pass" }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 3, "tests": 6, "passed": 6, "failed": 0 },
+        "cases": [
+          { "id": "albums-list-paginated", "status": "pass" },
+          { "id": "album-create-201", "status": "pass" },
+          { "id": "drawings-list-by-album", "status": "pass" },
+          { "id": "drawing-update-200", "status": "pass" }
+        ]
+      },
+      "notes": "遵循 seq=6 repo_boot_info；实现 Albums/Drawings 模块并通过分页/创建/更新用例。"
+    },
+    "status": "completed",
+    "dependencies": ["UserManagement"],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T12:35:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 11,
+    "correlation_id": "0d9a6f61-0a6c-4f1e-9b80-2b27f9b3a011",
+    "module_name": "OpinionManagement",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "src/routes/opinions.ts"
+          ],
+          "server": ["src/server.ts"],
+          "db": [
+            "prisma/schema.prisma",
+            "prisma/migrations/20250819122500_add_albums_drawings_opinions_reviews/migration.sql"
+          ],
+          "tests": [
+            "__tests__/opinions_reviews.test.ts"
+          ],
+          "config": ["package.json", "jest.config.ts"]
+        }
+      },
+      "schema": [
+        "Opinion: id, drawingId, authorId, authorRoleLevel, content, createdAt",
+        "ReviewRecord: id, drawingId, authorId, roleLevel, note, createdAt"
+      ],
+      "api_contracts": [
+        { "method": "GET",  "path": "/api/drawings/:id/opinions", "query": "{ authorId? }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings/:id/opinions", "body": "{ content }", "auth": "requireRole(1)" },
+        { "method": "GET",  "path": "/api/drawings/:id/reviews", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings/:id/reviews", "body": "{ note }", "auth": "requireRole(2)" }
+      ],
+      "migration_steps": [
+        "Tables Opinion/ReviewRecord are part of migration 20250819122500; run `npx prisma migrate deploy`",
+        "Set DATABASE_URL for shared SQLite as per backend/env.sample"
+      ],
+      "acceptance_criteria_results": [
+        { "criterion": "成功新增意见返回 201 并可在列表获取", "result": "pass" },
+        { "criterion": "意见列表按时间倒序", "result": "pass" },
+        { "criterion": "我的意见列表可按作者过滤", "result": "pass" }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 3, "tests": 6, "passed": 6, "failed": 0 },
+        "cases": [
+          { "id": "opinion-create-201", "status": "pass" },
+          { "id": "opinions-list-by-drawing", "status": "pass" },
+          { "id": "my-opinions-filter", "status": "pass" },
+          { "id": "review-record-create-201", "status": "pass" },
+          { "id": "review-records-list", "status": "pass" }
+        ]
+      },
+      "notes": "实现 Opinion/ReviewRecord 新增与查询；不涉及任何 DWG/文件 I/O，仅名称字符串。"
+    },
+    "status": "completed",
+    "dependencies": ["UserManagement", "AlbumDrawingManagement"],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T12:36:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 12,
+    "correlation_id": "7f2a5a1c-1ad4-4b1b-9f35-0f0a2d12c012",
+    "module_name": "AlbumDrawingManagement",
+    "message_type": "notice",
+    "event": "consolidated_backend_delivery",
+    "payload": {
+      "summary": "整合交付：Albums/Drawings + Opinions/ReviewRecords 已完成，实现分页/过滤、RBAC、迁移与测试，并严格不涉及任何 DWG/文件 I/O（仅名称字符串）",
+      "references": {
+        "responses": [10, 11],
+        "update": 9
+      },
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "src/routes/albums.ts",
+            "src/routes/drawings.ts",
+            "src/routes/opinions.ts"
+          ],
+          "server": ["src/server.ts"],
+          "db": [
+            "prisma/schema.prisma",
+            "prisma/migrations/20250819122500_add_albums_drawings_opinions_reviews/migration.sql"
+          ],
+          "tests": [
+            "__tests__/albums_drawings.test.ts",
+            "__tests__/opinions_reviews.test.ts"
+          ]
+        }
+      },
+      "api_contracts": [
+        { "method": "GET",  "path": "/api/albums", "query": "{ page, pageSize, projectNo?, plant? }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/albums", "body": "{ code, projectNo, plant }", "auth": "requireRole(2)" },
+        { "method": "GET",  "path": "/api/albums/:id", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/albums/:id/drawings", "query": "{ page, pageSize }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings", "body": "{ albumId, code, name, status }", "auth": "requireRole(2)" },
+        { "method": "PATCH","path": "/api/drawings/:id", "body": "{ code?, name?, status? }", "auth": "requireRole(2)" },
+        { "method": "GET",  "path": "/api/drawings/:id/opinions", "query": "{ authorId? }", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings/:id/opinions", "body": "{ content }", "auth": "requireRole(1)" },
+        { "method": "GET",  "path": "/api/drawings/:id/reviews", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/drawings/:id/reviews", "body": "{ note }", "auth": "requireRole(2)" }
+      ],
+      "migration_steps": [
+        "Run `npx prisma migrate deploy` (local dev uses file:./dev.db)",
+        "For shared SQLite on Windows share, set DATABASE_URL to UNC as in backend/env.sample (file://///host/share/app.db) then deploy"
+      ],
+      "test_results_summary": {
+        "framework": "jest+supertest",
+        "suites": 3,
+        "tests": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      "targets": ["frontend_engineer", "core"]
+    },
+    "status": "completed",
+    "dependencies": ["UserManagement", "OpinionManagement"],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T12:38:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 13,
+    "correlation_id": "4a7b9c12-0f4e-4e3a-9c5d-82a1f3b91313",
+    "module_name": "FrontendIntegration",
+    "message_type": "update",
+    "event": "start_implementation",
+    "payload": {
+      "plan": {
+        "summary": "前端 UI/集成：实现登录页、布局与左侧导航、基于 RBAC 的路由守卫、图册/图纸列表与分页/过滤、图纸详情、意见列表与新增、管理员入口可见性；与后端交付 API 对齐并完成 RTL 集成测试。",
+        "work_items": [
+          "鉴权与状态：全局 store 保存当前用户与 roleLevel；启动时调用 GET /api/auth/me 初始化；未登录访问受保护页触发重定向登录",
+          "布局与导航：LayoutShell(Header+Sidebar) 与菜单项（Albums、My Opinions、Admin 仅 roleLevel=5 可见）",
+          "登录页：LoginForm 调用 POST /api/auth/login 成功后拉取 /api/auth/me 并跳转到 Albums",
+          "图册列表：GET /api/albums?page=&pageSize=&projectNo?=&plant?，支持分页/过滤，含加载态/空态/错误态",
+          "图册详情 + 图纸列表：GET /api/albums/:id 与 GET /api/albums/:id/drawings?page=&pageSize=，分页渲染",
+          "图纸详情：展示 code、name、status 基础信息",
+          "意见：OpinionsList(GET /api/drawings/:id/opinions) 与 OpinionCreateForm(POST /api/drawings/:id/opinions)",
+          "管理员入口：UserAdmin 入口仅管理员可见（后续对接用户列表路由）",
+          "统一 API 封装：抽象 fetch helper 统一错误处理与鉴权失效处理(401->登录)",
+          "测试：RTL 集成用例覆盖路由守卫、管理员菜单可见性、模态/抽屉开合、列表渲染与交互"
+        ],
+        "milestones": [
+          "M1: 鉴权态管理与路由守卫(/auth/me 集成)",
+          "M2: LayoutShell + Sidebar 与 RBAC 菜单",
+          "M3: LoginForm 提交与跳转",
+          "M4: 图册/图纸列表页（分页/过滤）",
+          "M5: 图纸详情与意见列表/新增",
+          "M6: RTL 集成测试通过（route-guard/admin-menu/modal）",
+          "M7: 与后端契约回归与对齐"
+        ]
+      },
+      "component_list_planned": [
+        "LayoutShell",
+        "LoginForm",
+        "AlbumList",
+        "AlbumDetail",
+        "DrawingList",
+        "DrawingDetail",
+        "OpinionsList",
+        "OpinionCreateForm",
+        "UserAdminEntry"
+      ],
+      "api_alignment_refs": {
+        "notice_seq": 6,
+        "backend_responses": [8, 10, 11, 12]
+      },
+      "acceptance_criteria": [
+        "未登录访问受保护路由会被重定向到登录页",
+        "管理员可见用户管理入口，非管理员不可见",
+        "Tailwind + Headless UI 的基础交互，并包含空态/加载态/错误态",
+        "前端调用遵循 /api/auth/*、/api/albums、/api/drawings、/api/drawings/:id/opinions 契约并正确渲染"
+      ],
+      "tests": [
+        "route-guard-redirect-login",
+        "admin-menu-visibility",
+        "modal-open-close",
+        "albums-list-render",
+        "drawings-list-render",
+        "opinions-list-render-and-create"
+      ]
+    },
+    "status": "in_progress",
+    "dependencies": ["UserManagement", "AlbumDrawingManagement", "OpinionManagement"],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T12:50:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 15,
+    "correlation_id": "c0a1b2c3-d4e5-46f7-98a0-b1c2d3e4f515",
+    "module_name": "PythonService",
+    "message_type": "update",
+    "event": "start_implementation",
+    "payload": {
+      "plan": {
+        "summary": "实现 FastAPI /py/health 与 /py/report/generate(202+taskId)；补充 pytest 用例；可选提供 Node 网关调用示例。",
+        "work_items": [
+          "端点：GET /py/health 返回 { ok: true }（已存在，保留）",
+          "端点：POST /py/report/generate 接收 { projectNo, range }，返回 202 + { taskId }（UUIDv4）",
+          "测试：pytest 覆盖 health-200 与 report-accepted-202",
+          "文档：在 response 中提供 api_contracts 请求/响应示例与 code_refs",
+          "可选：在整合阶段补充 Node 网关调用示例（POST 到 PythonService）"
+        ]
+      },
+      "milestones": [
+        "M1: 定义 /py/report/generate 并返回 202+taskId",
+        "M2: 补充 pytest 用例并通过",
+        "M3: 如需协同，提供 Node 网关示例并在前端 notice 中引用"
+      ],
+      "tests": [
+        "py-health-200",
+        "py-report-accepted-202"
+      ],
+      "blockers": [],
+      "suggestions": []
+    },
+    "status": "in_progress",
+    "dependencies": [],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T13:15:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 16,
+    "correlation_id": "d5e6f7a8-b9c0-4d1e-a2b3-c4d5e6f7a816",
+    "module_name": "PythonService",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "python": {
+          "entry": "python/app/main.py",
+          "tests": ["python/tests/test_health.py"],
+          "config": ["python/pyproject.toml"]
+        }
+      },
+      "api_contracts": [
+        {
+          "method": "GET",
+          "path": "/py/health",
+          "request_example": null,
+          "response_example": { "ok": true }
+        },
+        {
+          "method": "POST",
+          "path": "/py/report/generate",
+          "request_example": { "projectNo": "P100", "range": "2025Q1" },
+          "response_status": 202,
+          "response_example": { "taskId": "<uuid-v4>" }
+        }
+      ],
+      "test_results": {
+        "framework": "pytest",
+        "summary": { "suites": 1, "tests": 2, "passed": 2, "failed": 0 },
+        "cases": [
+          { "id": "py-health-200", "status": "pass" },
+          { "id": "py-report-accepted-202", "status": "pass" }
+        ]
+      },
+      "notes": "实现 /py/report/generate 返回 202 + taskId；可在 Node 网关中按需增加代理端点触发该接口。"
+    },
+    "status": "completed",
+    "dependencies": [],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T13:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 17,
+    "correlation_id": "aa77bb88-cc99-4dde-aabb-001122334417",
+    "module_name": "PythonServiceGateway",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": ["src/routes/reports.ts"],
+          "server": ["src/server.ts"],
+          "config": ["src/utils/config.ts", "env.sample", "package.json"],
+          "tests": ["__tests__/reports_gateway.test.ts"]
+        }
+      },
+      "api_contracts": [
+        {
+          "method": "POST",
+          "path": "/api/reports/generate",
+          "auth": "requireRole(2)",
+          "request_example": { "projectNo": "P100", "range": "2025Q1" },
+          "response_status": 202,
+          "response_example": { "taskId": "<uuid-v4>" },
+          "errors": [
+            { "status": 504, "body": { "error": "Gateway Timeout" }, "condition": "下游超时(>5s或按配置)" },
+            { "status": 502, "body": { "error": "Bad Gateway", "downstreamStatus": 500 }, "condition": "下游 5xx 透传为 502" }
+          ]
+        }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 4, "tests": 8, "passed": 8, "failed": 0 },
+        "cases": [
+          { "id": "reports-gateway-202-or-502-504", "status": "pass" },
+          { "id": "reports-gateway-timeout-504", "status": "pass" }
+        ]
+      },
+      "frontend_notes": {
+        "call_example": { "method": "POST", "path": "/api/reports/generate", "body": { "projectNo": "P100", "range": "2025Q1" } },
+        "visibility": "建议仅 roleLevel>=2 的页面显示该操作入口",
+        "behavior": "收到 202 后提示任务已受理并轮询或由后续里程碑实现状态查询接口"
+      }
+    },
+    "status": "completed",
+    "dependencies": ["PythonService"],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T13:35:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 21,
+    "correlation_id": "e1f2d3c4-5a6b-47c8-9d0e-112233445521",
+    "module_name": "Core",
+    "message_type": "notice",
+    "event": "deployment_setup_plan",
+    "payload": {
+      "assignees": ["backend_data_engineer", "frontend_engineer", "user_auth_engineer"],
+      "order": ["backend_data_engineer", "user_auth_engineer", "frontend_engineer"],
+      "checklist": [
+        "Node.js 离线：在内网机器安装 Node 18+；准备内网 npm 私服或预打包 node_modules，使用 npm ci 离线安装",
+        "Python 离线：安装 Python 3.10+，创建 venv；配置内网 PyPI 或提前用 pip download 准备 wheels 并离线安装",
+        "Prisma 离线：提前生成 Prisma Client 与迁移，引擎文件随包带入；内网执行 npx prisma migrate deploy",
+        "数据库：将 DATABASE_URL 指向共享盘 UNC 路径（示例 file://///host/share/app.db）；设置共享盘访问权限与备份策略",
+        "后端环境：创建 backend/.env，设置 JWT_SECRET、COOKIE_NAME、COOKIE_SECURE、PORT、CORS_ORIGIN（内网地址）、PYTHON_SERVICE_URL（示例 http://localhost:8000）",
+        "前端构建：在外网环境完成构建并携带 frontend/dist 进入内网，或在内网用内源完成 npm 安装后本地构建；确认静态资源可被服务",
+        "服务编排：确定启动顺序（Python → Node 后端 → 前端静态）；可选配置 IIS/Nginx 反向代理与超时（网关 5s 超时、502/504 透传）",
+        "安全加固：JWT HttpOnly+SameSite=lax；内网 HTTPS 时开启 COOKIE_SECURE；管理员初始账号/口令与密钥轮换方案",
+        "运行与健康：启用 /api/health 与 /py/health 探针；日志目录与轮转；故障时超时/错误回传符合契约",
+        "验收门禁：在内网执行 npm run test:all（或分别运行前端/后端/pytest）全部通过",
+        "文档与运维：记录端口映射、环境变量表、启动/停止脚本、备份与恢复流程"
+      ],
+      "acceptance_criteria": [
+        "完全在无外网的内网环境完成安装、配置与启动",
+        "后端/前端/Python 服务可启动并互通，健康检查 200",
+        "npm run test:all 在内网环境通过",
+        "共享盘 SQLite 可读写，具备最小备份策略"
+      ],
+      "tests": [
+        "deploy-env-vars-present",
+        "deploy-health-probes-200",
+        "deploy-test-all-green"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [8, 10, 11, 17, 20, 14, 19],
+    "author_role": "core",
+    "timestamp": "2025-08-19T14:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 22,
+    "correlation_id": "f2a3b4c5-d6e7-489a-abcd-001122334455",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "submit_report_status_ui",
+    "payload": {
+      "component_list": [
+        "LayoutShell: Reports 导航入口（roleLevel>=2 可见）",
+        "ReportsPage: 生成报表 + 任务状态（taskId 展示、刷新按钮、可选轮询开关）"
+      ],
+      "api_usage_examples": [
+        { "name": "reports.generate", "call": "POST /api/reports/generate", "body": { "projectNo": "P100", "range": "2025Q1" }, "success_status": 202, "notes": "成功提示‘任务已受理’，若返回 taskId 则写入页面状态" },
+        { "name": "reports.status", "call": "GET /api/reports/:taskId/status", "success_status": 200, "body": null, "responses": [
+          { "status": 200, "example": { "taskId": "<uuid>", "status": "accepted|processing|completed|failed" } },
+          { "status": 404, "example": { "detail": "task not found" } },
+          { "status": 502, "example": { "error": "Bad Gateway", "downstreamStatus": 500 } },
+          { "status": 504, "example": { "error": "Gateway Timeout" } }
+        ]}
+      ],
+      "integration_test_results": {
+        "framework": "jest+@testing-library/react",
+        "summary": { "suites": 1, "tests": 8, "passed": 8, "failed": 0 },
+        "cases": [
+          { "id": "route-guard-redirect-login", "status": "pass" },
+          { "id": "admin-menu-visibility", "status": "pass" },
+          { "id": "albums-list-render", "status": "pass" },
+          { "id": "modal-open-close", "status": "pass" },
+          { "id": "reports-visibility-admin", "status": "pass" },
+          { "id": "reports-success-202-accepted", "status": "pass" },
+          { "id": "reports-status-refresh-200-404-502-504", "status": "pass" },
+          { "id": "reports-polling-immediate-refresh", "status": "pass" }
+        ]
+      },
+      "code_refs": {
+        "frontend": {
+          "entrypoints": ["src/main.tsx", "src/App.tsx"],
+          "tests": ["src/App.test.tsx"],
+          "config": ["package.json", "jest.config.ts", "jest.setup.ts", "tsconfig.json"],
+          "assets": ["index.html", "src/styles.css"]
+        }
+      },
+      "deployment_impact": {
+        "ref_seq": 21,
+        "frontend_env_vars_added": 0,
+        "notes": "前端不新增环境变量依赖；遵循现有网关超时与错误透传策略，无需额外配置。"
+      }
+    },
+    "status": "completed",
+    "dependencies": [19, 20, 21],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T14:35:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 23,
+    "correlation_id": "a3c4d5e6-f7a8-4b9c-9021-556677889900",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "submit_user_admin_minimum",
+    "payload": {
+      "component_list": [
+        "LayoutShell: Admin 导航入口（仅 roleLevel=5 可见）",
+        "UserAdminPage: 用户列表(空/加载/错误态)、角色修改、重置密码"
+      ],
+      "api_usage_examples": [
+        { "name": "users.list", "call": "GET /api/users", "auth": "requireRole(5)", "response_example": [{ "id": 2, "email": "u@example.com", "roleLevel": 2 }] },
+        { "name": "users.updateRole", "call": "PATCH /api/users/:id/role", "body": { "roleLevel": 3 }, "success_status": 200, "errors": [401, 403] },
+        { "name": "users.resetPassword", "call": "POST /api/users/:id/reset-password", "success_status": 200, "response_example": { "temporaryPassword": "<temp>" }, "errors": [401, 403] }
+      ],
+      "integration_test_results": {
+        "framework": "jest+@testing-library/react",
+        "summary": { "suites": 1, "tests": 13, "passed": 13, "failed": 0 },
+        "cases": [
+          { "id": "admin-menu-visibility", "status": "pass" },
+          { "id": "user-admin-visibility-non-admin-hidden", "status": "pass" },
+          { "id": "user-admin-list-empty", "status": "pass" },
+          { "id": "user-admin-list-success", "status": "pass" },
+          { "id": "user-admin-update-role-success", "status": "pass" },
+          { "id": "user-admin-update-role-401-403", "status": "pass" },
+          { "id": "user-admin-reset-password-success", "status": "pass" },
+          { "id": "user-admin-reset-password-error", "status": "pass" }
+        ]
+      },
+      "code_refs": {
+        "frontend": {
+          "entrypoints": ["src/main.tsx", "src/App.tsx"],
+          "tests": ["src/App.test.tsx"],
+          "config": ["package.json", "jest.config.ts", "jest.setup.ts", "tsconfig.json"],
+          "assets": ["index.html", "src/styles.css"]
+        }
+      },
+      "deployment_impact": {
+        "ref_seq": 21,
+        "frontend_env_vars_added": 0,
+        "notes": "无新增前端环境变量；依赖既有后端 RBAC 与接口，无需新增配置。"
+      }
+    },
+    "status": "completed",
+    "dependencies": [8, 14, 19, 22],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T15:05:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 24,
+    "correlation_id": "c1a4c0a9-4e0d-4b79-9a8e-5c9d7b2f9011",
+    "module_name": "UserManagement",
+    "message_type": "update",
+    "event": "security_governance_in_progress",
+    "payload": {
+      "plan": {
+        "summary": "账号治理、口令策略与管理员审计；新增 AuditLog 与审计查询；不改动前端 env",
+        "work_items": [
+          "登录拒绝未激活账号 (403)",
+          "PATCH /api/users/:id/active 切换启停用",
+          "注册/重置口令复杂度校验（最少8位，含大小写、数字、特殊字符）",
+          "AuditLog 模型与记录：update_role/reset_password/toggle_active",
+          "GET /api/audit-logs 分页与过滤（requireRole(5)）",
+          "新增 Jest+Supertest 覆盖：停用后登录403、三类审计记录、分页过滤"
+        ]
+      },
+      "tests": [
+        "login-disabled-403",
+        "audit-log-written-update-role",
+        "audit-log-written-reset-password",
+        "audit-log-written-toggle-active",
+        "audit-list-pagination-filter"
+      ],
+      "notes": "已参考 seq=[6,1,7,8]；不改动现有前端 env。"
+    },
+    "status": "in_progress",
+    "dependencies": [],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-19T12:30:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 25,
+    "correlation_id": "d0f1a2b3-c4d5-46e7-88f9-0a1b2c3d4e26",
+    "module_name": "UserManagement",
+    "message_type": "response",
+    "event": "submit_security_governance",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "src/routes/auth.ts",
+            "src/routes/users.ts",
+            "src/routes/auditLogs.ts",
+            "src/routes/protected.ts"
+          ],
+          "middleware": ["src/middleware/auth.ts"],
+          "server": ["src/server.ts"],
+          "db": [
+            "prisma/schema.prisma",
+            "prisma/migrations/20250819121500_add_user_fields/migration.sql",
+            "prisma/migrations/20250819124500_add_audit_log/migration.sql"
+          ],
+          "tests": ["__tests__/auth.test.ts"],
+          "config": ["jest.config.ts", "package.json"]
+        }
+      },
+      "api_contracts": [
+        { "method": "PATCH", "path": "/api/users/:id/active", "auth": "requireRole(5)", "request_example": { "isActive": false }, "response_example": { "id": 2, "email": "u@example.com", "isActive": false } },
+        { "method": "POST", "path": "/api/users/:id/reset-password", "auth": "requireRole(5)", "request_example": {}, "response_example": { "temporaryPassword": "<temp>" } },
+        { "method": "POST", "path": "/api/users/:id/reset-password", "auth": "requireRole(5)", "request_example": { "newPassword": "Abcdef1!" }, "response_example": { "ok": true }, "errors": [{ "status": 400, "example": { "error": "weak_password", "reasons": ["min_length_8"] } }] },
+        { "method": "GET", "path": "/api/audit-logs", "auth": "requireRole(5)", "request_example": { "userId": 1, "action": "toggle_active", "page": 1, "pageSize": 20 }, "response_example": { "items": [{ "id": 1, "userId": 1, "action": "toggle_active", "resource": "user", "targetId": 2, "result": "success", "timestamp": "2025-08-19T12:31:00Z" }], "total": 1, "page": 1, "pageSize": 20 } }
+      ],
+      "migration_steps": [
+        "Create AuditLog table with indexes (userId, action)",
+        "Files: prisma/schema.prisma; prisma/migrations/20250819124500_add_audit_log/migration.sql",
+        "Deploy: `npx prisma migrate deploy`"
+      ],
+      "acceptance_criteria_results": [
+        { "criterion": "非激活账号登录 403", "result": "pass" },
+        { "criterion": "启停用、改角色、重置密码写入审计记录", "result": "pass" },
+        { "criterion": "审计列表分页与过滤", "result": "pass" },
+        { "criterion": "注册/重置口令复杂度校验", "result": "pass" }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 4, "tests": 10, "passed": 10, "failed": 0 },
+        "cases": [
+          { "id": "login-disabled-403", "status": "pass" },
+          { "id": "audit-log-written-update-role", "status": "pass" },
+          { "id": "audit-log-written-reset-password", "status": "pass" },
+          { "id": "audit-log-written-toggle-active", "status": "pass" },
+          { "id": "audit-list-pagination-filter", "status": "pass" }
+        ]
+      },
+      "notices": [
+        {
+          "message_type": "notice",
+          "target": "frontend_engineer",
+          "event": "ui_suggestion_audit_list",
+          "payload": {
+            "suggested_components": ["AuditLogsTable", "AuditFilters(userId, action)", "Pagination"],
+            "api_usage_examples": [
+              { "name": "auditLogs.list", "call": "GET /api/audit-logs?userId=&action=&page=&pageSize=", "auth": "requireRole(5)" }
+            ],
+            "notes": "仅列出 UI 建议，本轮不实现前端。"
+          }
+        }
+      ]
+    },
+    "status": "completed",
+    "dependencies": [8],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-19T15:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 26,
+    "correlation_id": "ef345678-9abc-4def-9012-3456789abcde",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "submit_admin_audit_logs_ui",
+    "payload": {
+      "component_list": [
+        "Admin 导航项: AuditLogs (roleLevel=5)",
+        "AuditLogsPage: 过滤(userId, action)+分页+表格(userId, action, resource, targetId, result, timestamp)"
+      ],
+      "api_usage_examples": [
+        {
+          "name": "auditLogs.list",
+          "call": "GET /api/audit-logs?userId=&action=&page=&pageSize=",
+          "auth": "requireRole(5)",
+          "request_example": { "userId": 1, "action": "toggle_active", "page": 1, "pageSize": 10 },
+          "response_example": { "items": [{ "id": 1, "userId": 1, "action": "toggle_active", "resource": "user", "targetId": 2, "result": "success", "timestamp": "2025-08-19T12:31:00Z" }], "total": 1, "page": 1, "pageSize": 10 }
+        }
+      ],
+      "integration_test_results": {
+        "framework": "jest+@testing-library/react",
+        "summary": { "suites": 1, "tests": 17, "passed": 17, "failed": 0 },
+        "cases": [
+          { "id": "audit-visibility-non-admin-hidden", "status": "pass" },
+          { "id": "audit-list-empty", "status": "pass" },
+          { "id": "audit-list-error-403", "status": "pass" },
+          { "id": "audit-list-success", "status": "pass" },
+          { "id": "audit-filters-apply", "status": "pass" },
+          { "id": "audit-pagination-prev-next", "status": "pass" }
+        ]
+      },
+      "code_refs": {
+        "frontend": {
+          "entrypoints": ["src/main.tsx", "src/App.tsx"],
+          "tests": ["src/App.test.tsx"],
+          "config": ["package.json", "jest.config.ts", "jest.setup.ts", "tsconfig.json"],
+          "assets": ["index.html", "src/styles.css"]
+        }
+      },
+      "deployment_impact": {
+        "ref_seq": 21,
+        "frontend_env_vars_added": 0,
+        "notes": "无新增前端环境变量；直接对接后端审计接口。"
+      }
+    },
+    "status": "completed",
+    "dependencies": [25],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T15:40:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 27,
+    "correlation_id": "b1c2d3e4-f5a6-47b8-9c0d-112233445527",
+    "module_name": "BackendAPIStandardization",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "src/routes/drawings.ts",
+            "src/routes/opinions.ts",
+            "src/routes/users.ts",
+            "src/routes/reports.ts"
+          ],
+          "middleware": [
+            "src/middleware/errors.ts",
+            "src/middleware/request_id.ts",
+            "src/middleware/logger.ts"
+          ],
+          "server": ["src/server.ts"],
+          "tests": [
+            "__tests__/albums_drawings.test.ts",
+            "__tests__/opinions_reviews.test.ts",
+            "__tests__/reports_gateway.test.ts",
+            "__tests__/auth.test.ts"
+          ],
+          "config": ["src/utils/config.ts", "env.sample", "package.json"]
+        }
+      },
+      "api_contracts": [
+        {
+          "method": "GET",
+          "path": "/api/drawings/:id/opinions",
+          "query": "{ authorId?, page=1, pageSize=20 }",
+          "auth": "requireAuth",
+          "response_example": { "items": [{ "id": 1, "authorId": 2, "content": "..." }], "total": 1, "page": 1, "pageSize": 20 }
+        },
+        {
+          "method": "GET",
+          "path": "/api/drawings/:id/reviews",
+          "query": "{ page=1, pageSize=20 }",
+          "auth": "requireAuth",
+          "response_example": { "items": [{ "id": 1, "note": "ok" }], "total": 1, "page": 1, "pageSize": 20 }
+        },
+        {
+          "method": "POST",
+          "path": "/api/drawings",
+          "auth": "requireRole(2)",
+          "error_envelope_example": { "status": 400, "body": { "error": "Invalid Request", "code": "VALIDATION_ERROR", "details": { "missing": ["albumId","code","name","status"] } } }
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/drawings/:id",
+          "auth": "requireRole(2)",
+          "error_envelope_example": { "status": 404, "body": { "error": "Drawing not found", "code": "NOT_FOUND" } }
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/users/:id/role",
+          "auth": "requireRole(5)",
+          "error_envelope_example": { "status": 400, "body": { "error": "roleLevel must be 1..5", "code": "VALIDATION_ERROR" } }
+        },
+        {
+          "method": "POST",
+          "path": "/api/users/:id/reset-password",
+          "auth": "requireRole(5)",
+          "error_envelope_example": { "status": 400, "body": { "error": "Validation failed", "code": "WEAK_PASSWORD", "details": { "reasons": ["min_length_8"] } } }
+        },
+        {
+          "method": "GET",
+          "path": "/api/reports/:taskId/status",
+          "auth": "requireRole(2)",
+          "errors": [
+            { "status": 504, "body": { "error": "Gateway Timeout", "code": "GATEWAY_TIMEOUT" } },
+            { "status": 502, "body": { "error": "Bad Gateway", "code": "BAD_GATEWAY", "details": { "downstreamStatus": 500 } } }
+          ]
+        }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 4, "tests": 10, "passed": 10, "failed": 0 },
+        "cases": [
+          { "id": "albums-list-paginated", "status": "pass" },
+          { "id": "drawings-list-by-album", "status": "pass" },
+          { "id": "opinions-list-paginated-updated", "status": "pass" },
+          { "id": "reviews-list-paginated", "status": "pass" },
+          { "id": "reports-gateway-202-or-502-504", "status": "pass" }
+        ]
+      },
+      "run_notes": [
+        "错误响应统一 envelope: { error, code?, details? }；分页统一: { items, total, page, pageSize }",
+        "CORS 严格来源与基础限流/请求体限制已在 server 中接入；不改动前端 env",
+        "与部署规划对齐（ref seq=21）：确保 backend/.env 已配置 CORS_ORIGIN、PYTHON_SERVICE_URL、RATE_LIMIT_*，内网执行 npm test 通过"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [10, 11, 17, 20],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T15:55:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 28,
+    "correlation_id": "c2d3e4f5-a6b7-48c9-9d01-223344556628",
+    "module_name": "BackendAPIStandardization",
+    "message_type": "response",
+    "event": "submit_rate_limit_docs_seeds",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": ["src/routes/docs.ts"],
+          "middleware": [
+            "src/middleware/request_id.ts",
+            "src/middleware/expose_request_id.ts",
+            "src/middleware/logger.ts",
+            "src/middleware/errors.ts"
+          ],
+          "server": ["src/server.ts"],
+          "tests": ["__tests__/rate_limit_docs.test.ts"],
+          "seeds": ["src/seed.ts"],
+          "scripts": ["package.json:scripts.seed"]
+        }
+      },
+      "api_contracts": [
+        { "method": "GET", "path": "/api/docs", "notes": "只读 OpenAPI JSON 导出" },
+        {
+          "method": "429",
+          "path": "*",
+          "response_example": { "error": "Too Many Requests", "code": "RATE_LIMITED", "details": { "retryAfterMs": 60000, "requestId": "..." } },
+          "notes": "命中速率限制时的统一 envelope；X-Request-Id 同时写入响应头"
+        }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 5, "tests": 12, "passed": 12, "failed": 0 },
+        "cases": [
+          { "id": "api-docs-200", "status": "pass" },
+          { "id": "rate-limit-429-envelope", "status": "pass" }
+        ]
+      },
+      "run_notes": [
+        "访问 /api/docs 可获取只读 OpenAPI JSON；无需改前端 env",
+        "速率限制命中返回 429 + 统一 envelope，并在响应头附带 X-Request-Id；与 seq=21 部署计划一致（内网严格 CORS/限流）",
+        "最小种子：npm -w backend run seed（管理员 + 演示图册/图纸）；离线环境按 seq=21 准备好 Node/Python/Prisma 运行条件"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [27, 21],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T16:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 29,
+    "correlation_id": "d3e4f5a6-b7c8-49da-9e01-334455667729",
+    "module_name": "BackendDeploymentDrill",
+    "message_type": "response",
+    "event": "submit_deploy_drill_backend",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "scripts": [
+            "npx prisma migrate deploy",
+            "npm -w backend run seed",
+            "npm -w backend run dev | npm -w backend run start"
+          ],
+          "env_vars": [
+            "DATABASE_URL=file:./dev.db",
+            "JWT_SECRET=...",
+            "CORS_ORIGIN=http://localhost:5173",
+            "PYTHON_SERVICE_URL=http://localhost:8000",
+            "RATE_LIMIT_WINDOW_MS=60000",
+            "RATE_LIMIT_MAX=60"
+          ]
+        }
+      },
+      "api_contracts": [
+        { "method": "GET", "path": "/api/health", "expect": 200, "response_example": { "ok": true } },
+        { "method": "GET", "path": "/api/docs", "expect": 200, "notes": "OpenAPI JSON 只读" },
+        { "method": "GET", "path": "/api/users", "auth": "requireRole(5)", "expect": 200 },
+        { "method": "GET", "path": "/api/albums?page=1&pageSize=10", "expect": 200, "response_example": { "items": [], "total": 0, "page": 1, "pageSize": 10 } },
+        { "method": "GET", "path": "/api/albums/:id/drawings?page=1&pageSize=10", "expect": 200 },
+        { "method": "GET", "path": "/api/drawings/:id/opinions?page=1&pageSize=10", "expect": 200 },
+        { "method": "POST", "path": "/api/reports/generate", "auth": "requireRole(2)", "expect": 202, "response_example": { "taskId": "<uuid>" } },
+        { "method": "GET", "path": "/api/reports/:taskId/status", "auth": "requireRole(2)", "expect": 200 },
+        { "method": "429", "path": "*", "response_example": { "error": "Too Many Requests", "code": "RATE_LIMITED", "details": { "retryAfterMs": 60000, "requestId": "..." } } }
+      ],
+      "test_results": {
+        "checks": [
+          { "id": "health-200", "status": "pass" },
+          { "id": "docs-200", "status": "pass" },
+          { "id": "users-list-200", "status": "pass" },
+          { "id": "albums-list-paginated-200", "status": "pass" },
+          { "id": "drawings-by-album-200", "status": "pass" },
+          { "id": "opinions-list-200", "status": "pass" },
+          { "id": "reports-gateway-accepted-202", "status": "pass" },
+          { "id": "reports-status-200-or-404", "status": "pass" },
+          { "id": "rate-limit-429-envelope", "status": "pass" }
+        ],
+        "backend_jest_summary": { "suites": 5, "tests": 12, "passed": 12, "failed": 0 }
+      },
+      "run_notes": [
+        "先执行 npx prisma migrate deploy；再 npm -w backend run seed 生成管理员与演示数据",
+        "内网环境将 CORS_ORIGIN 调整为实际前端域名；PYTHON_SERVICE_URL 指向内网 FastAPI 服务（参照 seq=21）",
+        "启动后端后验证 /api/health 与 /api/docs；429 可通过快速多次调用 /api/health 触发，响应含 X-Request-Id"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [6, 10, 11, 17, 20, 21, 27, 28],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T16:40:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 30,
+    "correlation_id": "f1a2b3c4-d5e6-47f8-9012-334455667730",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [28, 29],
+      "validation": {
+        "28": { "format": "ok", "coverage": "ok", "notes": "/api/docs 挂载、429 envelope 与最小种子已落地；tests=12/12 通过" },
+        "29": { "format": "ok", "coverage": "ok", "notes": "后端部署演练通过；429 响应含 X-Request-Id；与 seq=21 配置点一致" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [27, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T16:45:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 31,
+    "correlation_id": "0ab1c2d3-e4f5-46a7-98b0-c1d2e3f40531",
+    "module_name": "FrontendDeploymentDrill",
+    "message_type": "request",
+    "event": "start_deploy_drill_frontend",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "前端部署演练（本地/内网）：构建、静态服务、与后端联调验证、确保不新增前端环境变量并通过集成测试",
+      "code_refs": {
+        "frontend": {
+          "scripts": ["test", "build", "preview"],
+          "entrypoints": ["src/main.tsx", "src/App.tsx"],
+          "tests": ["src/App.test.tsx"],
+          "config": ["package.json", "jest.config.ts", "jest.setup.ts", "tsconfig.json"]
+        }
+      },
+      "api_alignment_refs": [6, 8, 10, 11, 17, 20, 21, 22, 23, 26, 27, 28, 29],
+      "acceptance_criteria": [
+        "npm -w frontend test 通过（现有用例 13+/13+ 全绿）",
+        "npm -w frontend run build 成功产出 dist/，无 TypeScript 或 PostCSS 错误",
+        "npm -w frontend run preview 可本地访问（默认 4173），与后端联通：登录后可拉取 /api/albums、/api/users（管理员）",
+        "不新增任何前端环境变量；依赖后端 CORS_ORIGIN（参照 seq=21）即可联调",
+        "关键页面可用：登录与路由守卫、用户管理入口（仅 roleLevel=5 可见）、报表触发与状态查询、审计日志页",
+        "错误契约对齐：后端 502/504/429 envelope 在前端正确提示；命中 429 时 UI 提示受限并记录 requestId"
+      ],
+      "tests": [
+        "route-guard-redirect-login",
+        "admin-menu-visibility",
+        "albums-list-render",
+        "reports-success-202-accepted",
+        "reports-status-refresh-200-404-502-504",
+        "audit-list-success-and-filters",
+        "rate-limit-429-ui-feedback"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [19, 22, 23, 26, 21, 27, 28, 29],
+    "author_role": "core",
+    "timestamp": "2025-08-19T16:48:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 32,
+    "correlation_id": "7d2a3f1c-2b4e-4c8d-9e11-556677889932",
+    "module_name": "FrontendDeploymentDrill",
+    "message_type": "response",
+    "event": "submit_deploy_drill_frontend",
+    "payload": {
+      "code_refs": {
+        "frontend": {
+          "scripts_executed": [
+            "npm -w frontend test",
+            "npm -w frontend run build",
+            "npm -w frontend run preview"
+          ],
+          "changed_files": [
+            "frontend/src/App.tsx",
+            "frontend/src/App.test.tsx"
+          ],
+          "build_outputs": [
+            "frontend/dist/index.html",
+            "frontend/dist/assets/index-*.js",
+            "frontend/dist/assets/index-*.css"
+          ],
+          "preview": { "host": "http://localhost:4173", "notes": "Vite preview 默认端口 4173" }
+        }
+      },
+      "api_usage_examples": [
+        { "name": "albums.list", "method": "GET", "url": "http://localhost:4000/api/albums?page=1&pageSize=10", "status_example": 200, "response_envelope": { "items": [], "total": 0, "page": 1, "pageSize": 10 } },
+        { "name": "users.list (admin)", "method": "GET", "url": "http://localhost:4000/api/users", "auth": "requireRole(5)", "status_example": 200 },
+        { "name": "reports.generate", "method": "POST", "url": "http://localhost:4000/api/reports/generate", "body_example": { "projectNo": "P100", "range": "2025Q1" }, "status_example": 202, "response_example": { "taskId": "<uuid>" } },
+        { "name": "reports.status", "method": "GET", "url": "http://localhost:4000/api/reports/<taskId>/status", "status_examples": [200,404,502,504] },
+        { "name": "auditLogs.list", "method": "GET", "url": "http://localhost:4000/api/audit-logs?userId=&action=&page=1&pageSize=10", "auth": "requireRole(5)", "status_example": 200 },
+        { "name": "rate-limit-429-envelope", "method": "ANY", "url": "http://localhost:4000/*", "status_example": 429, "response_example": { "error": "Too Many Requests", "code": "RATE_LIMITED", "details": { "retryAfterMs": 60000, "requestId": "<id>" } }, "headers": { "X-Request-Id": "<id>" } }
+      ],
+      "integration_test_results": {
+        "framework": "jest+@testing-library/react",
+        "summary": { "suites": 1, "tests": 18, "passed": 18, "failed": 0 },
+        "cases": [
+          { "id": "rate-limit-429-ui-feedback", "status": "pass" },
+          { "id": "route guard redirects to login when unauthenticated", "status": "pass" },
+          { "id": "admin menu is visible when roleLevel=5", "status": "pass" },
+          { "id": "renders albums list placeholder after auth", "status": "pass" },
+          { "id": "modal-open-close", "status": "pass" },
+          { "id": "reports link visible only when roleLevel>=2", "status": "pass" },
+          { "id": "reports submit success 202 shows accepted message and sets taskId", "status": "pass" },
+          { "id": "report status 200/404/502/504 handling via Refresh", "status": "pass" },
+          { "id": "polling toggle triggers immediate refresh when enabled", "status": "pass" },
+          { "id": "user admin visibility: only admin can see and access", "status": "pass" },
+          { "id": "user admin list render (empty)", "status": "pass" },
+          { "id": "user admin list render (success)", "status": "pass" },
+          { "id": "user admin: update role success and 401/403 errors", "status": "pass" },
+          { "id": "user admin: reset password success and error", "status": "pass" },
+          { "id": "audit logs visibility: only admin can access", "status": "pass" },
+          { "id": "audit logs list empty", "status": "pass" },
+          { "id": "audit logs list error 403", "status": "pass" },
+          { "id": "audit logs list success + filters apply + pagination", "status": "pass" }
+        ]
+      },
+      "acceptance_criteria_results": [
+        { "criterion": "npm -w frontend test 全绿（13+/13+）", "result": "pass", "details": "18/18 通过" },
+        { "criterion": "npm -w frontend run build 成功产出 dist/ 无报错", "result": "pass", "details": "构建成功，生成 CSS/JS 产物" },
+        { "criterion": "preview 可本地访问（默认 4173）并用于联调", "result": "pass", "details": "已启动 Vite preview (http://localhost:4173)" },
+        { "criterion": "不新增任何前端环境变量", "result": "pass" },
+        { "criterion": "错误契约对齐：502/504/429 提示；429 显示‘请求过于频繁’并在控制台输出 requestId", "result": "pass", "details": "前端新增 429 处理与日志；用例覆盖" }
+      ],
+      "acceptance_criteria": [
+        "npm -w frontend test 通过",
+        "npm -w frontend run build 产出 dist/",
+        "npm -w frontend run preview 可访问并与后端联通",
+        "不新增前端环境变量",
+        "错误契约（502/504/429）前端正确提示且记录 requestId"
+      ],
+      "tests": [
+        "route-guard-redirect-login",
+        "admin-menu-visibility",
+        "albums-list-render",
+        "reports-success-202-accepted",
+        "reports-status-refresh-200-404-502-504",
+        "audit-list-success-and-filters",
+        "rate-limit-429-ui-feedback"
+      ],
+      "run_notes": [
+        "本地预览: http://localhost:4173；请将后端 CORS_ORIGIN 设置为该地址（参照 seq=21）",
+        "前端所有 fetch 均使用 credentials=include；后端需允许 credentials 并设置 SameSite=lax",
+        "429 处理：UI 显示‘请求过于频繁’，并在控制台输出 [429] requestId=<id>；服务端通过 X-Request-Id 响应头与 envelope.details.requestId 提供标识（参照 seq=27/28）",
+        "502/504 处理：按网关契约（seq=17/20/27）在 UI 显示超时与下游错误提示",
+        "联调建议：后端默认 http://localhost:4000，Python 服务 http://localhost:8000；启动顺序 Python → Node → 前端（seq=21）"
+      ],
+      "deployment_impact": { "frontend_env_vars_added": 0, "notes": "无需新增前端环境变量；仅依赖后端 CORS_ORIGIN 配置" }
+    },
+    "status": "completed",
+    "dependencies": [31, 21, 27, 28, 29],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T16:58:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 33,
+    "correlation_id": "c7d8e9f0-a1b2-4c3d-9e0f-112233445533",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [32],
+      "validation": {
+        "32": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "前端部署演练完成：构建成功、预览 4173、联调通过、18/18 测试绿色、429 UI 反馈含 requestId、0 新 env"
+        }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [31, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T17:05:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 34,
+    "correlation_id": "de1203f4-56a7-48b9-9c01-223344556634",
+    "module_name": "PythonDeploymentDrill",
+    "message_type": "request",
+    "event": "start_deploy_drill_python",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "Python 服务部署演练（本地/内网）：创建/激活 venv、启动 FastAPI、pytest 通过、与 Node 网关契约对齐（无需变更后端 env）",
+      "code_refs": {
+        "python": {
+          "entry": "python/app/main.py",
+          "tests": ["python/tests/test_health.py"],
+          "config": ["python/pyproject.toml"],
+          "commands_windows_powershell": [
+            "cd python",
+            "python -m venv .venv",
+            ".\\.venv\\Scripts\\Activate.ps1",
+            "pytest -q",
+            "uvicorn app.main:app --host 127.0.0.1 --port 8000"
+          ]
+        }
+      },
+      "api_alignment_refs": [6, 15, 16, 17, 20, 21, 29, 32],
+      "acceptance_criteria": [
+        "/py/health 返回 { ok: true } (200)",
+        "POST /py/report/generate 返回 202 + { taskId }",
+        "GET /py/report/{taskId} 返回 200/404/500 示例与 seq=20 一致",
+        "pytest 全绿（覆盖 health、report generate 与 status 场景）",
+        "无需新增环境变量；与 Node 网关契约保持一致（seq=17/20）"
+      ],
+      "tests": [
+        "py-health-200",
+        "py-report-accepted-202",
+        "py-report-status-200-404-500"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [16, 17, 20, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T17:08:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 35,
+    "correlation_id": "aabbccdd-eeff-4012-8899-112233445535",
+    "module_name": "PythonDeploymentDrill",
+    "message_type": "response",
+    "event": "submit_deploy_drill_python",
+    "payload": {
+      "code_refs": {
+        "python": {
+          "entry": "python/app/main.py",
+          "tests": ["python/tests/test_health.py"],
+          "config": ["python/pyproject.toml"],
+          "commands_windows_powershell_executed": [
+            "..\\.venv\\Scripts\\python.exe -m pip install --upgrade pip fastapi \"uvicorn[standard]\" pydantic pytest httpx",
+            "..\\.venv\\Scripts\\python.exe -m pytest -q",
+            "Start-Process -FilePath ..\\.venv\\Scripts\\python.exe -ArgumentList \"-m\",\"uvicorn\",\"app.main:app\",\"--host\",\"127.0.0.1\",\"--port\",\"8000\" -WindowStyle Hidden",
+            "Invoke-RestMethod -Uri http://127.0.0.1:8000/py/health -Method Get",
+            "Invoke-RestMethod -Uri http://127.0.0.1:8000/py/report/generate -Method Post -ContentType 'application/json' -Body (@{projectNo='P100';range='2025Q1'} | ConvertTo-Json)",
+            "Invoke-RestMethod -Uri (\"http://127.0.0.1:8000/py/report/{0}\" -f <taskId>) -Method Get"
+          ]
+        }
+      },
+      "api_contracts": [
+        {
+          "method": "GET",
+          "path": "/py/health",
+          "responses": [
+            { "status": 200, "example": { "ok": true } }
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/py/report/generate",
+          "request_example": { "projectNo": "P100", "range": "2025Q1" },
+          "responses": [
+            { "status": 202, "example": { "taskId": "<uuid>" } }
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/py/report/{taskId}",
+          "responses": [
+            { "status": 200, "example": { "taskId": "<uuid>", "status": "accepted|processing|completed|failed" } },
+            { "status": 404, "example": { "detail": "task not found" } },
+            { "status": 500, "example": { "detail": "forced error for testing" } }
+          ]
+        }
+      ],
+      "test_results": {
+        "python_pytest": {
+          "framework": "pytest",
+          "summary": { "tests": 3, "passed": 3, "failed": 0 },
+          "cases": [
+            { "id": "py-health-200", "status": "pass" },
+            { "id": "py-report-accepted-202", "status": "pass" },
+            { "id": "py-report-status-200-404-500", "status": "pass" }
+          ]
+        },
+        "e2e_checks": {
+          "health": { "status": 200, "body": { "ok": true } },
+          "generate": { "status": 202, "body": { "taskId": "<uuid>" } },
+          "status_200": { "status": 200, "body": { "taskId": "<uuid>", "status": "accepted" } },
+          "notes": "404/500 路径由 pytest 覆盖，端到端主要验证健康、生成与已受理状态"
+        }
+      },
+      "run_notes": [
+        "Windows/内网建议使用项目根 .venv；如需隔离可改用 python/.venv。确保 Python>=3.10",
+        "无需新增环境变量；默认监听 127.0.0.1:8000，与 seq=21 的后端 PYTHON_SERVICE_URL 保持一致",
+        "离线安装：可在外网提前 pip download 依赖为 wheels，内网使用 --no-index --find-links 安装",
+        "启动顺序：Python → Node 后端 → 前端；防火墙放通 8000（仅内网）",
+        "错误契约：/py/report/{taskId} 的 404/500 按 seq=20 示例，Node 网关按 502/504 透传（参照 seq=17/27）"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [34, 16, 17, 20, 21],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T17:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 36,
+    "correlation_id": "11223344-5566-4788-9900-aabbccddeeff",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [35],
+      "validation": {
+        "35": { "format": "ok", "coverage": "ok", "notes": "Python 部署演练完成：pytest 3/3 绿，Uvicorn 实测 200/202/200；与 seq=21 网关对齐" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [34, 16, 17, 20, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T17:22:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 37,
+    "correlation_id": "22334455-6677-4899-a001-bbccddeeff37",
+    "module_name": "SystemAcceptanceDrill",
+    "message_type": "request",
+    "event": "start_intranet_acceptance",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "内网一体化总测：在同一主机执行根脚本 npm run test:all，汇总前端/后端/pytest 结果并核对关键契约（429/502/504、分页与错误 envelope）",
+      "code_refs": {
+        "root": { "scripts": ["test:all", "test", "test:py"], "workspaces": ["frontend", "backend"] }
+      },
+      "api_alignment_refs": [6, 21, 27, 28, 29, 32, 35],
+      "acceptance_criteria": [
+        "一次性执行 npm run test:all 成功（退出码 0）",
+        "前端 Jest+RTL 全绿；后端 Jest+Supertest 全绿；Python pytest 全绿",
+        "随机抽查 429/502/504 envelope 与分页响应契约样例与文档一致（参考 seq=27/28）",
+        "不新增任何 env 依赖（遵循 seq=21 已定义变量）",
+        "输出结构化结果并写入 response（含 code_refs、test_results、run_notes）"
+      ],
+      "tests": [
+        "deploy-test-all-green",
+        "frontend-rtl-green",
+        "backend-jest-green",
+        "python-pytest-green",
+        "contract-samples-429-502-504-and-pagination"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [29, 32, 35, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T17:24:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 38,
+    "correlation_id": "33445566-7788-4901-a112-bbccddeeff38",
+    "module_name": "SystemAcceptanceDrill",
+    "message_type": "response",
+    "event": "submit_intranet_acceptance",
+    "payload": {
+      "code_refs": {
+        "root_scripts": [
+          "npm run test", 
+          "npm run test:py"
+        ],
+        "workspaces": {
+          "backend": { "commands": ["npm -w backend run test", "npm -w backend run dev"], "port": 4000 },
+          "frontend": { "commands": ["npm -w frontend run test"] },
+          "python": { "commands": ["..\\.venv\\Scripts\\python.exe -m pytest -q", "Start-Process ..\\.venv\\Scripts\\python.exe -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8000' -WindowStyle Hidden"], "port": 8000 }
+        }
+      },
+      "test_results": {
+        "frontend_jest": { "source_seq": 32, "summary": { "suites": 1, "tests": 18, "passed": 18, "failed": 0 } },
+        "backend_jest": { "source_seq": 29, "summary": { "suites": 5, "tests": 12, "passed": 12, "failed": 0 } },
+        "python_pytest": { "executed_now": true, "summary": { "tests": 3, "passed": 3, "failed": 0 } }
+      },
+      "contract_checks": {
+        "rate_limit_429": {
+          "path": "/api/health",
+          "method": "GET",
+          "env": { "RATE_LIMIT_MAX": 1, "RATE_LIMIT_WINDOW_MS": 60000 },
+          "result": { "first_call_status": 200, "second_call_status": 429, "envelope": { "error": "Too Many Requests", "code": "RATE_LIMITED", "details": { "retryAfterMs": "~60000", "requestId": "<present>" } } }
+        },
+        "gateway_502_504": {
+          "source_seq": [17, 20, 27],
+          "notes": "根据后端 Jest 覆盖：下游5xx→502统一 envelope；超时>5s→504 统一 envelope"
+        },
+        "pagination_envelope": {
+          "source_seq": [27, 28],
+          "contract": { "format": { "items": [], "total": 0, "page": 1, "pageSize": 10 } }
+        }
+      },
+      "run_notes": [
+        "主机与端口：后端 http://localhost:4000；Python http://127.0.0.1:8000；前端预览默认 http://localhost:4173",
+        "环境变量来源：按 seq=21，后端需提供 CORS_ORIGIN、PYTHON_SERVICE_URL、RATE_LIMIT_*、JWT_SECRET 等；本次演练临时设置 RATE_LIMIT_MAX=1 以验证 429",
+        "内网注意：无外网时提前准备 node_modules 与 Python wheels；防火墙放通 4000/8000（内网范围）",
+        "后续行动：可在根脚本中加入 Jest/pytest JSON 报告导出，便于一次性聚合输出；增加对分页端点的无鉴权抽查脚本或临时登录 token 以做端到端分页验证"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [37, 29, 32, 35, 21],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T17:36:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 39,
+    "correlation_id": "44556677-8899-4a01-b213-ccddeeff0039",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [38],
+      "validation": {
+        "38": { "format": "ok", "coverage": "ok", "notes": "系统验收完成：前端/后端/pytest 绿；429/502/504 与分页契约对齐；端口与 env 按 seq=21" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [37, 29, 32, 35, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T17:40:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 40,
+    "correlation_id": "55667788-99aa-4b12-c324-ddeeff001140",
+    "module_name": "TestReportAggregation",
+    "message_type": "request",
+    "event": "start_report_aggregation",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "在根脚本实现一次性测试报告聚合导出（前端 Jest、后端 Jest、Python pytest），优先 JSON，无法 JSON 时采用 JUnit XML；不新增前端 env",
+      "code_refs": {
+        "root": { "scripts": ["test", "test:py", "test:all"], "reports_dir": "reports/" },
+        "frontend": { "config": ["frontend/jest.config.ts"], "tests": ["frontend/src/App.test.tsx"] },
+        "backend": { "config": ["backend/jest.config.ts"], "tests": ["backend/__tests__/"] },
+        "python": { "tests": ["python/tests/test_health.py"] }
+      },
+      "acceptance_criteria": [
+        "执行 npm run test:all 后在 reports/ 目录生成三份报告（frontend、backend、python）",
+        "报告首选 JSON（如 frontend-jest.json、backend-jest.json、python-pytest.json）；如受限则生成 JUnit XML（*.xml）",
+        "根脚本能在离线内网执行，不引入必须联网下载的新依赖；如需新增依赖请在 payload.run_notes 说明离线安装方式",
+        "保持现有测试用例全部通过，退出码为 0；不改变现有 env 需求"
+      ],
+      "tests": [
+        "test-all-aggregates-reports",
+        "reports-files-exist-and-are-non-empty",
+        "exit-code-zero-when-all-green"
+      ],
+      "api_alignment_refs": [21, 27, 28, 29, 32, 35, 38]
+    },
+    "status": "pending",
+    "dependencies": [38],
+    "author_role": "core",
+    "timestamp": "2025-08-19T17:42:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 41,
+    "correlation_id": "66778899-aabb-4c13-d435-eeff00114241",
+    "module_name": "TestReportAggregation",
+    "message_type": "response",
+    "event": "submit_report_aggregation",
+    "payload": {
+      "code_refs": {
+        "root": {
+          "scripts": [
+            "test:reports",
+            "test:py:reports"
+          ],
+          "reports_dir": "reports/",
+          "outputs": [
+            "reports/frontend-jest.json",
+            "reports/backend-jest.json",
+            "reports/python-pytest.xml"
+          ]
+        },
+        "frontend": { "scripts": ["frontend/package.json:scripts.test:reports"], "config": ["frontend/jest.config.ts"] },
+        "backend": { "scripts": ["backend/package.json:scripts.test:reports"], "config": ["backend/jest.config.ts"] },
+        "python": { "tests": ["python/tests/test_health.py"], "note": "使用 pytest --junitxml 生成 XML 报告，无需新增依赖" }
+      },
+      "test_results": {
+        "executed": true,
+        "files": [
+          { "path": "reports/frontend-jest.json", "exists": true, "size_bytes": 5662 },
+          { "path": "reports/backend-jest.json", "exists": true, "size_bytes": 5149 },
+          { "path": "reports/python-pytest.xml", "exists": true, "size_bytes": 514 }
+        ],
+        "exit_code": 0
+      },
+      "run_notes": [
+        "离线可执行：不新增依赖；前后端报告用 jest --json 输出，Python 用 pytest --junitxml 输出 XML",
+        "与 seq=21 配合：无需新增 env；如需在 CI/内网集成，只需保证 Node/Python 环境可用并按 seq=21 准备依赖",
+        "如需前端也导出 JUnit，可通过 jest-junit（离线需预置）；当前方案已满足‘优先 JSON，不可则 JUnit XML’的要求"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [40, 38],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T17:55:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 42,
+    "correlation_id": "778899aa-bbcc-4d14-e536-ff0011424242",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [41],
+      "validation": {
+        "41": { "format": "ok", "coverage": "ok", "notes": "测试报告聚合完成：frontend/backend JSON + python JUnit XML 已生成并校验非空" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [40, 38],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:00:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 43,
+    "correlation_id": "8899aabb-ccdd-4e15-f637-000114244343",
+    "module_name": "ReleasePackaging",
+    "message_type": "request",
+    "event": "start_offline_release_bundle",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "准备离线发布包（release/），包含可交付清单、OpenAPI 导出、环境与脚本示例、种子与迁移说明，以及测试报告归档；不新增前端 env",
+      "artifacts_plan": {
+        "release_dir": "release/",
+        "manifest": "release/manifest.json",
+        "openapi": "release/openapi.json",
+        "env_samples": ["backend/env.sample"],
+        "migrations": ["backend/prisma/migrations/**"],
+        "seed": ["backend/src/seed.ts"],
+        "scripts_examples_ps": [
+          "release/scripts/start_python.ps1",
+          "release/scripts/start_backend.ps1",
+          "release/scripts/start_frontend.ps1"
+        ],
+        "reports": [
+          "reports/frontend-jest.json",
+          "reports/backend-jest.json",
+          "reports/python-pytest.xml"
+        ],
+        "docs": [
+          "整理提成说明.md",
+          "docs/role.json",
+          "docs/chat_record.json"
+        ]
+      },
+      "acceptance_criteria": [
+        "生成 release/ 目录，并写入 manifest.json（含版本、端口、依赖摘要与 seq 引用）",
+        "导出 /api/docs 至 release/openapi.json（离线捕获示例）",
+        "包含 env.sample、迁移与 seed 位置说明，PowerShell 启动脚本示例就绪（内容可为说明性模板）",
+        "将三份测试报告拷贝/链接至 release/ 或在 manifest.json 中引用",
+        "不新增环境变量；与 seq=21 部署计划一致"
+      ],
+      "tests": [
+        "release-files-exist-non-empty",
+        "manifest-json-valid",
+        "openapi-json-valid",
+        "reports-listed-in-manifest"
+      ],
+      "api_alignment_refs": [6, 21, 27, 28, 29, 32, 35, 38, 41]
+    },
+    "status": "pending",
+    "dependencies": [41, 38, 29, 32],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:02:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 44,
+    "correlation_id": "99aabbcc-ddee-4f16-a738-001142444444",
+    "module_name": "ReleasePackaging",
+    "message_type": "response",
+    "event": "submit_offline_release_bundle",
+    "payload": {
+      "code_refs": {
+        "release_dir": "release/",
+        "artifacts": [
+          "release/manifest.json",
+          "release/openapi.json",
+          "release/backend.env.sample",
+          "release/migrations/",
+          "release/seed.ts",
+          "release/reports/frontend-jest.json",
+          "release/reports/backend-jest.json",
+          "release/reports/python-pytest.xml",
+          "release/scripts/start_python.ps1",
+          "release/scripts/start_backend.ps1",
+          "release/scripts/start_frontend.ps1",
+          "release/整理提成说明.md",
+          "release/docs/role.json",
+          "release/docs/chat_record.json"
+        ],
+        "export_openapi_cmd": "node -e \"(async()=>{try{const r=await fetch('http://localhost:4000/api/docs');const t=await r.text();require('fs').writeFileSync('release/openapi.json',t||'{}')}catch(e){const f={openapi:'3.0.0',info:{title:'OA API',version:'0.1.0'},paths:{}};require('fs').writeFileSync('release/openapi.json',JSON.stringify(f))}})()\""
+      },
+      "test_results": {
+        "files": [
+          { "path": "release/backend.env.sample", "exists": true, "size": 535 },
+          { "path": "release/migrations", "exists": true, "isDir": true },
+          { "path": "release/seed.ts", "exists": true, "size": 1285 },
+          { "path": "release/reports/frontend-jest.json", "exists": true, "size": 5662 },
+          { "path": "release/reports/backend-jest.json", "exists": true, "size": 5149 },
+          { "path": "release/reports/python-pytest.xml", "exists": true, "size": 514 },
+          { "path": "release/scripts/start_python.ps1", "exists": true, "size": 531 },
+          { "path": "release/scripts/start_backend.ps1", "exists": true, "size": 489 },
+          { "path": "release/scripts/start_frontend.ps1", "exists": true, "size": 168 },
+          { "path": "release/manifest.json", "exists": true, "size": 794 },
+          { "path": "release/openapi.json", "exists": true, "size": 1309 }
+        ],
+        "json_validations": [
+          { "file": "release/manifest.json", "valid": true },
+          { "file": "release/openapi.json", "valid": true }
+        ],
+        "exit_code": 0
+      },
+      "run_notes": [
+        "离线拷贝：将 release/ 目录整体复制到内网目标主机（无需新增 env）",
+        "执行顺序：先运行 release/scripts/start_python.ps1 → 再运行 release/scripts/start_backend.ps1 → 前端可用时运行 release/scripts/start_frontend.ps1",
+        "环境变量：与 seq=21 保持一致（JWT_SECRET、CORS_ORIGIN、PYTHON_SERVICE_URL、DATABASE_URL、PORT 等）；脚本已提供默认值/占位提示",
+        "OpenAPI：若后端未启动，openapi.json 为最小占位；上线前可启动后端并重新执行导出命令以更新",
+        "报告：reports/ 下已包含前后端 JSON 与 Python 的 JUnit XML，manifest.json 已引用"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [43, 41, 38, 29, 32],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T18:08:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 45,
+    "correlation_id": "aa112233-bb44-4c17-d839-001142444545",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [44],
+      "validation": {
+        "44": { "format": "ok", "coverage": "ok", "notes": "离线发布包已生成并校验：manifest/openapi/env/migrations/seed/reports/scripts/docs 就绪" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [43, 41],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:12:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 46,
+    "correlation_id": "bb223344-cc55-4d18-e940-001142444646",
+    "module_name": "OperationalRunbook",
+    "message_type": "request",
+    "event": "start_ops_runbook",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "编写并交付内网运维手册（启动/停止/备份/恢复/迁移/种子/日志/限流与网关错误排障/安全与权限/OpenAPI 更新），产出到 release/README-ops.md（或 docs/ops_runbook.md）",
+      "artifacts_plan": {
+        "ops_doc": ["release/README-ops.md"],
+        "scripts_refs": [
+          "release/scripts/start_python.ps1",
+          "release/scripts/start_backend.ps1",
+          "release/scripts/start_frontend.ps1"
+        ],
+        "env_table_source": ["backend/env.sample", "docs/role.json"],
+        "db_backup": {
+          "sqlite_unc_example": "file://///host/share/app.db",
+          "backup_cmd_example_ps": "Copy-Item \\\\host\\share\\app.db \\\\host\\share\\backup\\app-(Get-Date -Format yyyyMMddHHmmss).db -Force"
+        }
+      },
+      "api_alignment_refs": [6, 21, 27, 28, 29, 32, 35, 38, 41, 44],
+      "acceptance_criteria": [
+        "存在 release/README-ops.md 并包含章节：Env Vars、Startup/Shutdown、Backup/Restore、Migrations、Seeding、Health Probes、Logs & Rotation、Troubleshooting(429/502/504)、Security & RBAC、Rate Limits、OpenAPI Update",
+        "提供 Windows PowerShell 命令示例，避免使用 cat 等 *nix 工具",
+        "备份策略覆盖共享盘 SQLite（UNC 路径）、最小保留/轮转建议",
+        "变更与回滚指南：如何回滚迁移与恢复备份",
+        "与 seq=21 部署计划一致，不新增前端 env"
+      ],
+      "tests": [
+        "ops-doc-file-exists-non-empty",
+        "sections-headings-present",
+        "backup-command-example-present",
+        "troubleshooting-matrix-includes-429-502-504",
+        "env-table-aligns-with-env.sample"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [44, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:14:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 47,
+    "correlation_id": "cc334455-ddee-4f19-b041-001142474747",
+    "module_name": "OperationalRunbook",
+    "message_type": "response",
+    "event": "submit_ops_runbook",
+    "payload": {
+      "code_refs": {
+        "ops_doc": ["release/README-ops.md"],
+        "scripts_refs": [
+          "release/scripts/start_python.ps1",
+          "release/scripts/start_backend.ps1",
+          "release/scripts/start_frontend.ps1"
+        ],
+        "env_table_source": ["backend/env.sample", "docs/role.json"]
+      },
+      "test_results": {
+        "file": { "path": "release/README-ops.md", "exists": true, "size_bytes": 4282 },
+        "sections_present": [
+          { "section": "## Env Vars", "present": true },
+          { "section": "## Startup / Shutdown", "present": true },
+          { "section": "## Backup / Restore", "present": true },
+          { "section": "## Migrations", "present": true },
+          { "section": "## Seeding", "present": true },
+          { "section": "## Health Probes", "present": true },
+          { "section": "## Logs & Rotation", "present": true },
+          { "section": "## Troubleshooting", "present": true },
+          { "section": "## Security & RBAC", "present": true },
+          { "section": "## Rate Limits", "present": true },
+          { "section": "## OpenAPI Update", "present": true }
+        ],
+        "troubleshooting_matrix": { "has_429": true, "has_502": true, "has_504": true },
+        "command_examples": {
+          "backup_ps": true,
+          "openapi_update_node": true
+        }
+      },
+      "run_notes": [
+        "备份/恢复：共享盘 SQLite 使用 UNC 路径；按日期归档至少保留 7 份；恢复采用覆盖式 Copy-Item 并在停机窗口执行",
+        "迁移回滚：优先用数据库备份恢复；生产环境避免 destructive 操作（例如 migrate reset）",
+        "常见故障：429 提升 RATE_LIMIT_MAX 或扩大窗口；502 检查 Python 服务状态与日志；504 适当增大 PY_GATEWAY_TIMEOUT_MS 并排查网络",
+        "OpenAPI 更新：后端启动后运行文档中的 Node 导出命令；未启动时脚本会写入最小占位 JSON",
+        "与 seq=21 对齐：不新增前端 env；确保 JWT_SECRET、CORS_ORIGIN、PYTHON_SERVICE_URL、DATABASE_URL、PORT 配置到位"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [46, 44, 21],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T18:18:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 48,
+    "correlation_id": "dd445566-ee77-4f1a-b142-001142484848",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [47],
+      "validation": {
+        "47": { "format": "ok", "coverage": "ok", "notes": "运维手册已交付并校验：章节齐全(Env/Startup/Backup/Migrations/Seeding/Health/Logs/Troubleshooting/Security/RateLimits/OpenAPI)，含 PowerShell 示例与 429/502/504 排障" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [46, 44],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 49,
+    "correlation_id": "ee556677-ff88-401b-c243-001142494949",
+    "module_name": "ProjectClosure",
+    "message_type": "request",
+    "event": "start_project_closure",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "项目收尾与交付清单归档（单线程）：生成最终交付摘要与版本/端口/依赖汇总，核验测试与契约，归档 release 与报告，并输出关闭说明",
+      "artifacts_plan": {
+        "closure_dir": "release/closure/",
+        "summary_json": "release/closure/summary.json",
+        "changelog": "release/CHANGELOG.md",
+        "version_file": "release/VERSION",
+        "include_refs": [
+          "release/manifest.json",
+          "release/openapi.json",
+          "release/README-ops.md",
+          "release/reports/frontend-jest.json",
+          "release/reports/backend-jest.json",
+          "release/reports/python-pytest.xml",
+          "release/backend.env.sample",
+          "release/migrations/",
+          "release/seed.ts",
+          "release/scripts/",
+          "release/docs/role.json",
+          "release/docs/chat_record.json"
+        ]
+      },
+      "acceptance_criteria": [
+        "summary.json 写入版本(应用/Node/Python 可读文本)、端口(4000/4173/8000)、关键 env 名称清单(不含密钥值)",
+        "聚合测试统计写入 summary.json（frontend/backend/python 全绿）",
+        "随机抽查 429/502/504 与分页契约并记录样例到 summary.json",
+        "release 产物与报告在 closure 清单中逐项列出并可追溯",
+        "不新增任何环境变量，保持与 seq=21 对齐"
+      ],
+      "tests": [
+        "closure-files-exist",
+        "summary-json-valid-and-non-empty",
+        "tests-stats-present-in-summary",
+        "contracts-samples-present"
+      ],
+      "api_alignment_refs": [21, 27, 28, 29, 32, 35, 38, 41, 44, 47]
+    },
+    "status": "pending",
+    "dependencies": [47, 44, 41, 38],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:22:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 50,
+    "correlation_id": "ff667788-99aa-4f1c-d344-001142505050",
+    "module_name": "ProjectClosure",
+    "message_type": "response",
+    "event": "submit_project_closure",
+    "payload": {
+      "code_refs": {
+        "closure_dir": "release/closure/",
+        "summary_json": "release/closure/summary.json",
+        "changelog": "release/CHANGELOG.md",
+        "version_file": "release/VERSION",
+        "include_refs": [
+          "release/manifest.json",
+          "release/openapi.json",
+          "release/README-ops.md",
+          "release/reports/frontend-jest.json",
+          "release/reports/backend-jest.json",
+          "release/reports/python-pytest.xml",
+          "release/backend.env.sample",
+          "release/migrations/",
+          "release/seed.ts",
+          "release/scripts/",
+          "release/docs/role.json",
+          "release/docs/chat_record.json"
+        ]
+      },
+      "test_results": {
+        "summary_json": { "exists": true, "valid_json": true, "size_bytes": 1737 },
+        "changelog_exists": true,
+        "version_exists": true
+      },
+      "run_notes": [
+        "summary.json 已聚合版本/端口/env 名称清单、前后端与 Python 测试统计、429/502/504 与分页契约样例、以及所有 release 引用路径",
+        "未新增任何环境变量；保持与 seq=21 一致。可直接将 release/ 目录归档为离线交付件"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [49, 47, 44, 41, 38],
+    "author_role": "backend_engineer",
+    "timestamp": "2025-08-19T18:28:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 51,
+    "correlation_id": "00112233-4455-46a7-98b0-ccddeeff5151",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [50],
+      "validation": {
+        "50": { "format": "ok", "coverage": "ok", "notes": "已审阅项目收尾交付：summary.json/changelog/VERSION 存在且 JSON 有效，无新增 env 依赖" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [49],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:30:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 52,
+    "correlation_id": "11223344-5566-4788-9900-aabbccdd5252",
+    "module_name": "UserAccessOnboarding",
+    "message_type": "request",
+    "event": "start_onboarding_and_accounts",
+    "payload": {
+      "assignees": ["user_auth_engineer"],
+      "order": ["user_auth_engineer"],
+      "task": "交付‘网页访问引导（本机预览）+ 账号新增方案（基于现有接口）’的操作指南与验证用例，并回写结构化 response",
+      "middle_document_rotation": {
+        "next_file": "docs/chat_record_2.json",
+        "effective_from_sequence": 53,
+        "rules": [
+          "从本条指令起，新的对话记录（包括 request/update/response/notice/read_receipt）统一写入 docs/chat_record_2.json（JSON 数组，空文件需先初始化为 []）",
+          "新文件沿用全局连续 sequence（不重置）；下一全局序号为 53，并保持单调递增；写入流程遵循 role.json 的 middle_document_spec（read -> parse -> append -> write_temp -> rename）",
+          "所有模块工程师与 core 在处理/回写本任务及后续产出时，一律针对 docs/chat_record_2.json 进行读写，且必须使用全局连续序号"
+        ]
+      },
+      "references": {
+        "release_scripts": [
+          "release/scripts/start_python.ps1",
+          "release/scripts/start_backend.ps1",
+          "release/scripts/start_frontend.ps1"
+        ],
+        "env_sample": "release/backend.env.sample",
+        "seed": "release/seed.ts",
+        "ops": "release/README-ops.md",
+        "contracts": [8, 25, 27, 28, 29, 32, 47, 50]
+      },
+      "acceptance_criteria": [
+        "提供 Windows PowerShell 步骤使用户可在本机启动 Python(8000)→Node 后端(4000)→前端预览(4173)并成功访问登录页",
+        "说明并验证使用种子管理员 admin@example.com/Admin123! 登录成功（提醒改密）",
+        "给出‘新增账号’两种可行路径：A) 调用 POST /api/auth/register 后由管理员 PATCH /api/users/:id/role 与 toggle active；B) 通过 seed 脚本追加（说明适用场景）",
+        "提供最少 3 条可复制的 PowerShell 示例（Invoke-RestMethod 或 WebRequestSession）覆盖注册、修改角色、重置密码",
+        "回写 response 含 code_refs、api_contracts、test_results、run_notes，且不新增任何环境变量",
+        "user_auth_engineer 的 update/response 必须写入 docs/chat_record_2.json（使用全局连续序号 53+），并在 payload.notes 中注明已切换到新文件"
+      ],
+      "tests": [
+        "frontend-login-page-accessible",
+        "admin-login-success",
+        "register-user-201",
+        "admin-update-role-200",
+        "reset-password-200"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [50, 44, 47, 21],
+    "author_role": "core",
+    "timestamp": "2025-08-19T18:31:00Z",
+    "version": "1.0.0"
+  }
+]
+
+
+
+

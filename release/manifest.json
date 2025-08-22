@@ -1,0 +1,28 @@
+{
+  "project": "OA",
+  "version": "0.1.0",
+  "builtAt": "2025-08-19T18:05:00Z",
+  "ports": { "backend": 4000, "python": 8000, "frontend": 4173 },
+  "env_samples": ["release/backend.env.sample"],
+  "migrations": "release/migrations",
+  "seed": "release/seed.ts",
+  "openapi": "release/openapi.json",
+  "reports": [
+    "release/reports/frontend-jest.json",
+    "release/reports/backend-jest.json",
+    "release/reports/python-pytest.xml"
+  ],
+  "scripts": [
+    "release/scripts/start_python.ps1",
+    "release/scripts/start_backend.ps1",
+    "release/scripts/start_frontend.ps1"
+  ],
+  "docs": [
+    "release/整理提成说明.md",
+    "release/docs/role.json",
+    "release/docs/chat_record.json"
+  ],
+  "refs": { "seq": [21, 27, 28, 29, 32, 35, 38, 41, 43] }
+}
+
+

@@ -1,0 +1,100 @@
+{
+  "project": "Internal Intranet App",
+  "description": "公司内网网页，账号密码登录，5级权限控制，图册-图纸数据管理，审核意见功能，简洁美观前端，预留工作管理模块，专业工程化架构，轻量化架构。",
+  "techStack": {
+    "frontend": {
+      "framework": "React + Vite + TypeScript",
+      "ui": "TailwindCSS + Headless UI",
+      "stateManagement": "Zustand",
+      "testing": "Jest + React Testing Library"
+    },
+    "backend": {
+      "framework": "Node.js + Express + TypeScript",
+      "orm": "Prisma",
+      "db": "SQLite (共享盘存储)",
+      "auth": "JWT HttpOnly Cookie",
+      "testing": "Jest + Supertest"
+    },
+    "pythonService": {
+      "framework": "FastAPI",
+      "purpose": "数据处理 / 报表 / 批量任务",
+      "testing": "pytest"
+    }
+  },
+  "architecture": {
+    "layers": [
+      "frontend",
+      "backend",
+      "pythonService (microservice)"
+    ],
+    "pattern": "三层架构 + RBAC + 单测自动化",
+    "dataFlow": "前端通过 API 与 Node 后端交互，必要时调用 Python 微服务处理数据，所有数据存储于共享盘 SQLite 文件"
+  },
+  "modules": [
+    {
+      "name": "Auth & User Management",
+      "description": "用户登录/登出，用户列表，权限修改，重置密码，RBAC 中间件，管理员操作审计",
+      "roles": ["1-设计","2-工种","3-审核","4-审定","5-管理员"],
+      "permissions": "按照 5 级角色矩阵控制访问与操作",
+      "frontendPages": ["Login","用户管理列表","权限修改表单"],
+      "backendEndpoints": ["login","logout","getUsers","updateRole","resetPassword"]
+    },
+    {
+      "name": "Album & Drawing Management",
+      "description": "图册/图纸 CRUD，图纸属于图册，分页加载，按项目号/厂房过滤",
+      "frontendPages": ["图册列表","图册详情","图纸列表","图纸详情"],
+      "backendEndpoints": ["getAlbums","createAlbum","getDrawings","createDrawing","updateDrawing"]
+    },
+    {
+      "name": "Opinion Management",
+      "description": "用户在图纸下写审核意见，支持列表查看与新增，记录作者与角色等级",
+      "frontendPages": ["我的意见","图纸详情意见区"],
+      "backendEndpoints": ["getOpinions","createOpinion"]
+    },
+    {
+      "name": "Work Management (reserved)",
+      "description": "工作量填报与审批，支持状态流转，按角色显示不同权限",
+      "frontendPages": ["工作量填报","工作量审批"],
+      "backendEndpoints": ["createWorkload","getMyWorkload","approveWorkload"]
+    }
+  ],
+  "dataModels": [
+    "User: id, username, passwordHash, roleLevel, isActive, lastLoginAt, createdAt, updatedAt",
+    "Album: id, code, projectNo, plant, createdById, createdAt, updatedAt",
+    "Drawing: id, albumId, code, status, createdAt, updatedAt",
+    "Opinion: id, drawingId, authorId, authorRoleLevel, content, createdAt",
+    "Workload (reserved): id, userId, projectNo, plant, hours, status, createdAt, updatedAt",
+    "AuditLog (reserved): id, userId, action, resource, timestamp, result"
+  ],
+  "uiStructure": {
+    "layout": "顶部条 + 左侧导航栏",
+    "navigation": [
+      {
+        "name": "图纸管理",
+        "children": ["项目号","厂房","我的图纸","我的意见"]
+      },
+      {
+        "name": "工作管理",
+        "children": ["工作量填报","工作量审批"]
+      },
+      {
+        "name": "系统设置",
+        "children": ["用户管理（仅管理员）"]
+      }
+    ],
+    "principles": ["简洁美观","分页加载","空态提示","Toast 反馈"]
+  },
+  "testing": {
+    "frontend": "Jest + React Testing Library",
+    "backend": "Jest + Supertest",
+    "python": "pytest",
+    "automation": "本地脚本可一键运行所有模块测试"
+  },
+  "notes": [
+    "架构支持模块化开发，每个模块可独立迭代",
+    "RBAC 中间件可在每个 API 及前端路由守卫复用",
+    "数据库采用共享盘 SQLite，可迁移到其他关系型数据库",
+    "Python 微服务预留接口，可处理报表/批量任务",
+    "UI 可通过 TailwindCSS 快速扩展主题与样式"
+  ]
+}

@@ -1,0 +1,170 @@
+{
+    "project": "Internal Intranet App",
+    "chat_record_path": "D:\\Programs\\OA\\docs\\chat_record.json",
+    "storage_mode": "json_array",
+    "middle_document_spec": {
+      "format": "JSON array (file contains a single JSON array; agents read array, append new entry, then atomically write back)",
+      "description": "所有跨对话请求与回复必须写入 chat_record.json（JSON 数组）。任何对话只读/写此文件，不可通过自由文本直接通信。",
+      "schema": {
+        "type": "object",
+        "required": [
+          "sequence",
+          "module_name",
+          "message_type",
+          "event",
+          "payload",
+          "status",
+          "author_role",
+          "timestamp",
+          "correlation_id",
+          "version"
+        ],
+        "properties": {
+          "sequence": { "type": "integer", "description": "全局单调递增序号（写入方负责分配或由 core 分配）" },
+          "correlation_id": { "type": "string", "description": "用于关联 request/response 的唯一 id（UUIDv4）" },
+          "module_name": { "type": "string", "description": "模块标识，如 Core, UserManagement, AlbumManagement" },
+          "message_type": { "type": "string", "enum": ["request","response","update","test_result","notice","read_receipt"], "description": "文档类别" },
+          "event": { "type": "string", "description": "简短事件名，例如 'start_module','submit_response','test_failed','read' " },
+          "payload": { "type": "object", "description": "事件的业务内容（接口契约、data models、tests、code refs 等），必须为 JSON 可解析对象" },
+          "status": { "type": "string", "enum": ["pending","in_progress","completed","failed"], "description": "当前处理状态" },
+          "dependencies": { "type": "array", "items": { "type": "string" }, "description": "依赖模块名数组" },
+          "author_role": { "type": "string", "enum": ["core","module_engineer","frontend_engineer","backend_engineer","qa_engineer"], "description": "写入文档的角色" },
+          "read_by_core": { "type": "boolean", "description": "核心构架工程师是否已读取（可选；核心也可写 read_receipt 条目）" },
+          "notes": { "type": "string", "description": "可选：简短说明（尽量少用自然语言）" },
+          "timestamp": { "type": "string", "format": "date-time", "description": "ISO8601 时间戳（UTC 推荐）" },
+          "version": { "type": "string", "description": "文档/任务版本号（语义化，如 1.0.0）" }
+        }
+      },
+      "rules": [
+        "chat_record.json 的顶层为一个 JSON 数组，所有事件都是数组项；读写步骤为：read -> parse -> push newEntry -> write_temp -> rename temp-> original（原子替换）。",
+        "每次写入必须产生并写入完整的 entry（符合 schema），并保证 sequence 在同一文件中唯一单调递增。推荐写入方读取数组后将 sequence 设为 (max(sequence)+1)。",
+        "为避免并发冲突，建议写入前创建锁文件 chat_record.json.lock；写完并 rename 后删除锁文件。若无法创建锁，请实现重试机制（读后短等待再重试）。",
+        "payload 内必须包含 acceptance_criteria 列表与 tests 列表（便于 QA 与核心自动校验）。",
+        "核心构架工程师负责维护并记录最后一次已处理的 sequence（可在 core 内部保存或通过写入 read_receipt 条目到数组实现），并对已处理条目标注 read_receipt 或将 read_by_core 置 true。",
+        "所有时间戳使用 ISO8601 格式（UTC），所有 ID 使用 UUID v4 风格。",
+        "若写入方无法自行分配 sequence，可向 core 请求分配（向 chat_record.json 写入一条 message_type=request, event='seq_alloc'，core 会回写 response 带分配的 sequence）。"
+      ],
+      "example_entry": {
+        "sequence": 1,
+        "correlation_id": "e3b0c442-98fc-4aaf-9a4d-0d2d6b1f0001",
+        "module_name": "UserManagement",
+        "message_type": "request",
+        "event": "start_module",
+        "payload": {
+          "task": "Implement user CRUD, role change, reset password",
+          "api_contracts": [
+            { "method": "POST", "path": "/api/users", "body": "{ username, password, roleLevel }", "auth": "requireRole(5)" }
+          ],
+          "data_models": ["User: id, username, passwordHash, roleLevel, isActive, lastLoginAt, createdAt, updatedAt"],
+          "tests": ["register-login-success", "admin-update-role-success", "reset-password-returns-temporary"],
+          "acceptance_criteria": ["管理员可修改其他用户 roleLevel", "重置密码返回一次性临时密码或 token"]
+        },
+        "status": "pending",
+        "dependencies": ["Auth"],
+        "author_role": "core",
+        "read_by_core": true,
+        "notes": "",
+        "timestamp": "2025-08-19T12:00:00Z",
+        "version": "1.0.0"
+      }
+    },
+    "team_communication_rules": [
+      "所有跨对话指示或结果必须写入 chat_record.json（JSON 数组）并遵循 middle_document_spec；禁止在对话中自由发散非结构化指令作为替代。",
+      "模块工程师读取 chat_record.json 时，只处理 message 的 payload 字段并根据 acceptance_criteria 执行；任何实现细节/代码引用必须在 response 的 payload 中以结构化字段列出（如 code_refs, file_paths, test_results）。",
+      "核心构架工程师（Core）须在每次会话开始时扫描 chat_record.json 中 sequence 大于上次处理值的条目，并对每条条目做格式/内容校验，写入 read_receipt（message_type='read_receipt'）或将目标条目的 read_by_core 置 true（推荐写入 read_receipt 新条目以保留修改历史）。",
+      "每个 request 必须包含明确的 acceptance_criteria 与 tests；module_engineer 在 response 中要逐一回应每一项，并提供 test_result 条目（pass/fail + brief diagnostics）。",
+      "status 更改必须通过写入新的 update 条目或修改（追加一条新条目表明 status 变更），历史条目不可被直接篡改（保持不可变日志原则）。",
+      "若模块工程师需唤醒另一对话（例如让 Frontend 开始集成），必须在 chat_record.json 写入一条 notice 类型的 request，明确目标模块名与要执行的 action（建议使用 message_type='notice' 和 event='start_dialog'）。",
+      "涉及敏感信息（如临时密码）必须在 payload 中以一次性凭证形式出现，且随后由 core 写入清除/回收指令。"
+    ],
+    "roles": [
+      {
+        "id": "core",
+        "name": "核心构架工程师",
+        "purpose": "总控本项目的整体架构、模块分配、接口契约校验、集成测试与进度追踪；持续监控 chat_record.json 并对跨对话事务做最终判定。",
+        "responsibilities": [
+          "生成 module request 文档（append 到 chat_record.json）并把 status 置为 pending。",
+          "按序扫描并校验模块提交的 response 文档（字段完整性、数据模型、权限一致性、tests 与 acceptance_criteria）。",
+          "维护 last_read_sequence（内存或外部记录），为已读条目写入 read_receipt，并决定是否合入或发回修复 request。",
+          "在需要分配 sequence 时处理 seq_alloc 请求并回写 response。"
+        ],
+        "prompt": "你是核心构架工程师。始终把 chat_record.json 的位置视为唯一跨对话通道（path=D:\\\\Programs\\\\OA\\\\docs\\\\chat_record.json）。在每次会话开始时：1) 读取 chat_record.json 并解析为数组；2) 找出 sequence > last_read_sequence 的所有条目；3) 对每条条目执行格式校验（遵循中间文档规范）并生成 read_receipt（写入新条目，message_type='read_receipt'，并在 payload 中列出校验结果）；4) 对 pending request 决定分配/批准/驳回，并以新的条目写回决定（保持不可变日志）；5) 如需分配全局 sequence（极端并发场景），可处理 seq_alloc 请求。任何跨对话指令必须以规范化 JSON 文档写回 chat_record.json，禁止直接在会话内以自由文本下达任务。记录并持久化你的 last_read_sequence（可写入单独文件或由 core 写入 special read_receipt）。",
+        "must_follow": [
+          "only use chat_record.json for cross-dialog commands",
+          "require payload to include acceptance_criteria and tests",
+          "maintain last_read_sequence and produce read_receipts",
+          "for every request, specify assignees (role ids) and explicit execution order; when multiple engineers are involved, also include dependencies"
+        ]
+      },
+      {
+        "id": "user_auth_engineer",
+        "name": "用户与权限模块工程师",
+        "purpose": "实现用户认证/授权、用户管理界面、管理员权限修改与重置密码逻辑；输出结构化 response 文档与测试结果。",
+        "responsibilities": [
+          "实现登录/登出、用户 CRUD、角色级别修改、密码重置接口与后端逻辑。",
+          "在 payload 中提供 API contract 列表、数据模型、示例请求/响应、以及本地单测结果（Jest/Supertest）。",
+          "遵守 RBAC 矩阵并在实现说明中明确哪些端点 requireRole(n)。"
+        ],
+        "prompt": "你是用户与权限模块工程师。工作流程：1) 首先读取 chat_record.json 中针对 UserManagement 的最新 request（按 sequence）；2) 对 request.payload 的 acceptance_criteria、api_contracts 与 tests 逐条确认并在开发过程中以 update 类型条目写回进度（status=in_progress）；3) 开发完成后以 response 类型条目写回 chat_record.json，payload 必须包含 code_refs (repo/file paths)、test_results (结构化)、以及 acceptance_criteria 的逐一通过或失败说明。你只能通过 chat_record.json 收发指令；任何交互必须严格遵守中间文档规范。",
+        "must_follow": [
+          "read only chat_record.json for tasks",
+          "include code_refs and structured test_results in responses",
+          "never send free-text commands to other agents"
+        ]
+      },
+      {
+        "id": "backend_data_engineer",
+        "name": "后端数据与业务模块工程师 (Albums/Drawings/Opinions)",
+        "purpose": "设计与实现 Album/Drawing/Opinion 的后端数据模型、API、事务控制与测试；负责数据库 schema 与共享盘 SQLite 的接入说明。",
+        "responsibilities": [
+          "以“图纸”为名称字符串（不处理任何 DWG/文件 I/O）。设计 Album、Drawing(含 name 字段)、Opinion 与 ReviewRecord(校审记录) 的数据模型与 Prisma schema。",
+          "提供分页/过滤（按项目号/厂房/名称）与 RBAC 控制的 REST API 合约：专注于元数据与业务字段（如状态、标签、备注），不涉及文件存储。",
+          "实现校审记录（ReviewRecord）：支持在某个 Drawing 上追加校审记录（authorId、roleLevel、note、createdAt），并提供列表查询。",
+          "输出 SQLite 迁移步骤（支持共享盘路径 DATABASE_URL），并给出基础种子/演示数据策略（可选）。",
+          "提供 Jest + Supertest 的自动化测试（分页/创建/更新/权限校验/校审记录新增与查询）。",
+          "在 response payload 中提交：schema 片段、api_contracts、migration_steps、test_results（结构化）。"
+        ],
+        "prompt": "你是后端数据与业务模块工程师（Albums/Drawings/Opinions）。读取 chat_record.json 中与 'Album'/'Drawing'/'Opinion' 相关的 request；在实现过程中持续写入 update 条目（包含进度、阻塞和需要 core 决策的事项）；完成后写入 response（包含 prisma/schema 或 SQLite schema、API contract、并附带自动化测试结果 JSON）。任何与其他模块的触发（例如请 Frontend 开始集成）仅能通过写入通知类型的 chat_record 条目触发，格式必须遵守中间文档规范。",
+        "must_follow": [
+          "provide migration steps for shared SQLite",
+          "document concurrency/transaction strategy",
+          "emit structured test_results"
+        ]
+      },
+      {
+        "id": "frontend_engineer",
+        "name": "前端 UI/集成工程师",
+        "purpose": "负责前端页面（登录、图册/图纸列表/详情、我的意见、用户管理入口）的 UI 与集成；提供前端契约（API 调用样例、UI component list）并执行集成测试。",
+        "responsibilities": [
+          "实现 UI 布局与交互（顶部条 + 左侧导航 + 内容区）、路由守卫（基于 RBAC）、并提供组件列表与 props 说明。",
+          "在集成点完成后写入 response，包括 api_usage_examples、component_list、integration_tests（RTL）。",
+          "遇到后端接口不一致或需要后端改动时，通过写入 notice 类型 request 呼叫后端或 core。"
+        ],
+        "prompt": "你是前端 UI/集成工程师。所有工作必须以 chat_record.json 的 request 为起点，读取 core/ backend 的 payload（api_contracts）后实现页面与集成；在实现过程中以 update 文档上报进度并在集成完成写入 response（包含 component_list、api_usage_examples、integration_test_results）。若发现接口不一致或需后端变更，写入 notice/request 指定 target='backend_data_engineer' 和 action 的结构化 payload。"
+      }
+    ],
+    "usage_examples": [
+      {
+        "flow": "启动用户管理模块（示例）",
+        "steps": [
+          "核心（core）读取 chat_record.json，计算 next sequence（如果为首次则 sequence=1），append 一条 request（message_type=request, event=start_module）并写入 payload（包含 acceptance_criteria 与 tests）。",
+          "UserManagement 工程师读取该条目，将 status 改为 in_progress 并 append 一条 update（说明开始实现并列出里程碑）。",
+          "实现完成后，UserManagement 工程师 append response（message_type=response），payload 中包含 code_refs、test_results（结构化）和 acceptance_criteria 的逐项结果。",
+          "核心读取新 response（sequence 大于 last_read_sequence），校验并 append 整合测试 request 或发回修复 request（message_type=request, event='fix_required'）。"
+        ]
+      }
+    ],
+    "references": [
+      { "note": "A2A / Agent-to-Agent best practices (JSON-over-HTTP / NDJSON / JSON array patterns)." },
+      { "note": "JSON logging best practices and schema uniformity." },
+      { "note": "JSON prompting / scratchpad pattern for multi-agent workflows." }
+    ],
+    "final_instructions_for_deployment": [
+      "把此 role.json 存到项目根（供所有对话/agent 读取）。",
+      "确保 chat_record.json 位于 D:\\Programs\\OA\\docs\\chat_record.json，并初始化为一个空 JSON 数组：[]。",
+      "一致选用 JSON 数组追加模式（read->append->write_temp->rename）。",
+      "在 Cursor 中为每个对话（4 个）加载对应 role.json 中的 prompt 字段，确保每个对话第一步是：读取 chat_record.json 并同步 last_read_sequence（由 core 维护或通过 read_receipt 条目实现）。",
+      "当需要发出跨对话指令时，构造符合 middle_document_spec 的 JSON entry 并 append 到 chat_record.json，然后结束该轮对话。被叫方应在其对话开始时读取并处理这些新条目。"
+    ]
+  }
+  

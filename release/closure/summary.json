@@ -1,0 +1,88 @@
+{
+  "version": "0.1.0",
+  "ports": {
+    "backend": 4000,
+    "frontend": 4173,
+    "python": 8000
+  },
+  "env_keys": [
+    "PORT",
+    "JWT_SECRET",
+    "COOKIE_NAME",
+    "COOKIE_SECURE",
+    "CORS_ORIGIN",
+    "PYTHON_SERVICE_URL",
+    "PY_GATEWAY_TIMEOUT_MS",
+    "RATE_LIMIT_WINDOW_MS",
+    "RATE_LIMIT_MAX",
+    "DATABASE_URL"
+  ],
+  "tests": {
+    "frontend": {
+      "suites": 1,
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+    },
+    "backend": {
+      "suites": 5,
+      "tests": 12,
+      "passed": 12,
+      "failed": 0
+    },
+    "python": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0
+    }
+  },
+  "contracts": {
+    "rate_limit_429": {
+      "sample": {
+        "error": "Too Many Requests",
+        "code": "RATE_LIMITED",
+        "details": {
+          "retryAfterMs": "~60000",
+          "requestId": "<id>"
+        }
+      }
+    },
+    "gateway": {
+      "502": {
+        "error": "Bad Gateway",
+        "code": "BAD_GATEWAY",
+        "details": {
+          "downstreamStatus": 500
+        }
+      },
+      "504": {
+        "error": "Gateway Timeout",
+        "code": "GATEWAY_TIMEOUT"
+      }
+    },
+    "pagination": {
+      "sample": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "pageSize": 10
+      }
+    }
+  },
+  "references": {
+    "manifest": "release/manifest.json",
+    "openapi": "release/openapi.json",
+    "ops": "release/README-ops.md",
+    "reports": [
+      "release/reports/frontend-jest.json",
+      "release/reports/backend-jest.json",
+      "release/reports/python-pytest.xml"
+    ],
+    "env": "release/backend.env.sample",
+    "migrations": "release/migrations/",
+    "seed": "release/seed.ts",
+    "scripts": [
+      "release/scripts/"
+    ]
+  }
+}

@@ -4,12 +4,15 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
+    "pretest": "prisma generate",
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:generate": "prisma generate",
-    "test": "jest --passWithNoTests"
+    "test": "jest --passWithNoTests --runInBand",
+    "test:reports": "jest --passWithNoTests --runInBand --json --outputFile ../reports/backend-jest.json",
+    "seed": "ts-node-dev --transpile-only src/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.18.0",
@@ -18,8 +21,10 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.0.1",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
+    "node-fetch": "^3.3.2",
     "prisma": "^5.18.0",
     "zod": "^3.23.8"
   },
@@ -39,5 +44,3 @@
   },
   "postinstall": "prisma generate"
 }
-
-

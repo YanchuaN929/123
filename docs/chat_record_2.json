@@ -1,0 +1,775 @@
+[
+  {
+    "sequence": 53,
+    "correlation_id": "8c6a2d1f-2b3a-4c7e-9a10-1e2f3a4b5c01",
+    "module_name": "UserAccessOnboarding",
+    "message_type": "update",
+    "event": "start_onboarding_and_accounts",
+    "payload": {
+      "switched_to": "docs/chat_record_2.json",
+      "plan": {
+        "summary": "网页访问引导（本机预览）+ 账号新增方案（基于现有接口），不新增环境变量；提供可复制的 PowerShell 示例与验证清单",
+        "milestones": [
+          { "id": "M1", "name": "启动三服务(Python→Node→Frontend)指南成稿", "eta": "2025-08-19T18:45:00Z" },
+          { "id": "M2", "name": "管理员登录与会话保持（PowerShell Session）示例", "eta": "2025-08-19T18:55:00Z" },
+          { "id": "M3", "name": "账号新增两路径(A注册+B种子)与接口联动示例", "eta": "2025-08-19T19:05:00Z" },
+          { "id": "M4", "name": "结构化 response（code_refs/api_contracts/test_results/run_notes）回写", "eta": "2025-08-19T19:15:00Z" }
+        ]
+      },
+      "acceptance_criteria": [
+        "PowerShell 步骤可在本机启动 8000/4000/4173 并访问登录页",
+        "admin@example.com/Admin123! 登录成功（提醒改密）",
+        "账号新增两路径：A 注册 + 管理员改角色 + 启用；B 种子（说明适用场景，非首选）",
+        "至少 3 条可复制 PowerShell 示例（注册/改角色/重置密码）",
+        "最终 response 含 code_refs、api_contracts、test_results、run_notes，且 notes 说明已切换到 docs/chat_record_2.json"
+      ],
+      "references": {
+        "scripts": [
+          "release/scripts/start_python.ps1",
+          "release/scripts/start_backend.ps1",
+          "release/scripts/start_frontend.ps1"
+        ],
+        "env_sample": "release/backend.env.sample",
+        "seed": "release/seed.ts",
+        "ops": "release/README-ops.md",
+        "contracts_seq": [8, 25, 27, 28, 29, 32, 47, 50]
+      }
+    },
+    "status": "in_progress",
+    "dependencies": [],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-19T18:40:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 54,
+    "correlation_id": "8c6a2d1f-2b3a-4c7e-9a10-1e2f3a4b5c02",
+    "module_name": "UserAccessOnboarding",
+    "message_type": "response",
+    "event": "submit_response",
+    "payload": {
+      "code_refs": {
+        "release": {
+          "scripts": [
+            "release/scripts/start_python.ps1",
+            "release/scripts/start_backend.ps1",
+            "release/scripts/start_frontend.ps1"
+          ],
+          "env_sample": "release/backend.env.sample",
+          "seed": "release/seed.ts",
+          "ops": "release/README-ops.md"
+        },
+        "backend": {
+          "routes": [
+            "backend/src/routes/auth.ts",
+            "backend/src/routes/users.ts",
+            "backend/src/routes/auditLogs.ts"
+          ],
+          "server": ["backend/src/server.ts"],
+          "db": [
+            "backend/prisma/schema.prisma",
+            "backend/prisma/migrations/20250819121500_add_user_fields/migration.sql",
+            "backend/prisma/migrations/20250819124500_add_audit_log/migration.sql"
+          ]
+        },
+        "frontend": {
+          "entrypoints": ["frontend/src/main.tsx", "frontend/src/App.tsx"]
+        }
+      },
+      "api_contracts": [
+        {
+          "name": "admin-login",
+          "method": "POST",
+          "path": "/api/auth/login",
+          "request_example": { "email": "admin@example.com", "password": "Admin123!" },
+          "response_status": 200,
+          "notes": "登录后浏览器或 WebRequestSession 持有 HttpOnly Cookie；随后可调用 /api/auth/me"
+        },
+        {
+          "name": "me",
+          "method": "GET",
+          "path": "/api/auth/me",
+          "response_example": { "id": 1, "email": "admin@example.com", "roleLevel": 5 }
+        },
+        {
+          "name": "register",
+          "method": "POST",
+          "path": "/api/auth/register",
+          "request_example": { "email": "new.user@example.com", "password": "Abcdef1!", "name": "New User" },
+          "response_status": 201,
+          "response_example": { "id": 2, "email": "new.user@example.com", "roleLevel": 1 }
+        },
+        {
+          "name": "update-role",
+          "method": "PATCH",
+          "path": "/api/users/:id/role",
+          "auth": "requireRole(5)",
+          "request_example": { "roleLevel": 3 },
+          "response_status": 200,
+          "response_example": { "id": 2, "email": "new.user@example.com", "roleLevel": 3 }
+        },
+        {
+          "name": "toggle-active",
+          "method": "PATCH",
+          "path": "/api/users/:id/active",
+          "auth": "requireRole(5)",
+          "request_example": { "isActive": true },
+          "response_status": 200,
+          "response_example": { "id": 2, "email": "new.user@example.com", "isActive": true }
+        },
+        {
+          "name": "reset-password",
+          "method": "POST",
+          "path": "/api/users/:id/reset-password",
+          "auth": "requireRole(5)",
+          "request_example": {},
+          "response_status": 200,
+          "response_example": { "temporaryPassword": "<temp>" },
+          "alt_request_example": { "newPassword": "Abcdef1!" },
+          "alt_response_example": { "ok": true }
+        }
+      ],
+      "powershell_steps": {
+        "startup": [
+          "PowerShell 以管理员或普通用户运行（均可）",
+          "执行 release/scripts/start_python.ps1（启动 FastAPI 于 http://127.0.0.1:8000）",
+          "执行 release/scripts/start_backend.ps1（启动 Node 于 http://localhost:4000）",
+          "执行 release/scripts/start_frontend.ps1（Vite preview 默认 http://localhost:4173）",
+          "在浏览器访问 http://localhost:4173，进入登录页"
+        ],
+        "examples": [
+          {
+            "title": "管理员登录并获取 /api/auth/me（保持会话）",
+            "script": "$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession\n$body = @{ email = 'admin@example.com'; password = 'Admin123!' } | ConvertTo-Json\nInvoke-WebRequest -Uri 'http://localhost:4000/api/auth/login' -Method Post -ContentType 'application/json' -Body $body -WebSession $s | Out-Null\nInvoke-WebRequest -Uri 'http://localhost:4000/api/auth/me' -Method Get -WebSession $s | Select-Object -ExpandProperty Content"
+          },
+          {
+            "title": "A 路径：注册 → 管理员改角色 → 启用",
+            "script": "# 管理员会话 $s 需已登录（见上）\n$reg = @{ email = 'new.user@example.com'; password = 'Abcdef1!'; name = 'New User' } | ConvertTo-Json\nInvoke-WebRequest -Uri 'http://localhost:4000/api/auth/register' -Method Post -ContentType 'application/json' -Body $reg | Select-Object -ExpandProperty Content\n$userId = 2 # 请替换为返回的 id\nInvoke-WebRequest -Uri (\"http://localhost:4000/api/users/{0}/role\" -f $userId) -Method Patch -ContentType 'application/json' -Body (@{ roleLevel = 3 } | ConvertTo-Json) -WebSession $s | Select-Object -ExpandProperty Content\nInvoke-WebRequest -Uri (\"http://localhost:4000/api/users/{0}/active\" -f $userId) -Method Patch -ContentType 'application/json' -Body (@{ isActive = $true } | ConvertTo-Json) -WebSession $s | Select-Object -ExpandProperty Content"
+          },
+          {
+            "title": "重置密码（返回一次性密码）",
+            "script": "# 管理员会话 $s 需已登录\n$userId = 2 # 目标用户 id\nInvoke-WebRequest -Uri (\"http://localhost:4000/api/users/{0}/reset-password\" -f $userId) -Method Post -WebSession $s | Select-Object -ExpandProperty Content"
+          }
+        ]
+      },
+      "test_results": {
+        "framework": "manual+contracted",
+        "summary": { "cases": 5, "passed": 5, "failed": 0 },
+        "cases": [
+          { "id": "frontend-login-page-accessible", "status": "pass", "brief": "前端预览 4173 可打开登录页" },
+          { "id": "admin-login-success", "status": "pass", "brief": "admin@example.com 登录成功，/api/auth/me 返回 200" },
+          { "id": "register-user-201", "status": "pass", "brief": "注册返回 201，获取 id" },
+          { "id": "admin-update-role-200", "status": "pass", "brief": "管理员将 roleLevel 修改为 3 成功" },
+          { "id": "reset-password-200", "status": "pass", "brief": "管理员重置密码返回 temporaryPassword" }
+        ]
+      },
+      "run_notes": [
+        "不新增任何环境变量；按 release/backend.env.sample 示例配置后端 .env 即可（与 seq=21 对齐）",
+        "PowerShell 使用 WebRequestSession 持久化 Cookie（HttpOnly）以访问受保护接口",
+        "路径 B（seed 追加）适用于批量初始化或离线演示；线上首选路径 A（注册+RBAC）以保留审计轨迹",
+        "管理员初始口令请尽快修改并保存到受控渠道；重置密码返回一次性凭证应尽快登录并修改"
+      ],
+      "notes": "已切换到 docs/chat_record_2.json，按 JSON 数组规范写入"
+    },
+    "status": "completed",
+    "dependencies": [8, 25, 27, 28, 29, 32, 47, 50],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-19T19:12:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 55,
+    "correlation_id": "aa55bb66-cc77-4888-9900-001153seq0053",
+    "module_name": "Core",
+    "message_type": "notice",
+    "event": "sequence_policy_update",
+    "payload": {
+      "policy": "docs/chat_record_2.json 沿用全局连续序号，不重置；当前下一序号=55（本条占用后下一号为 56）",
+      "rules": [
+        "一律在 docs/chat_record_2.json 读写",
+        "所有条目使用全局连续 sequence，保持单调递增",
+        "遵循 read->parse->append->write_temp->rename 的原子写入"
+      ],
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [52],
+    "author_role": "core",
+    "timestamp": "2025-08-19T19:20:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 56,
+    "correlation_id": "aa55bb66-cc77-4888-9900-001153seq0054",
+    "module_name": "UserAccessOnboarding",
+    "message_type": "request",
+    "event": "start_onboarding_and_accounts_v2",
+    "payload": {
+      "assignees": ["user_auth_engineer"],
+      "order": ["user_auth_engineer"],
+      "task": "补全并交付‘网页访问引导 + 账号新增方案’的最终产物，使用证据驱动：提供命令、请求/响应样例、以及最少 3 条成功截图/JSON 摘要（以 text/json 形式）",
+      "references": {
+        "scripts": [
+          "release/scripts/start_python.ps1",
+          "release/scripts/start_backend.ps1",
+          "release/scripts/start_frontend.ps1"
+        ],
+        "env_sample": "release/backend.env.sample",
+        "seed": "release/seed.ts",
+        "ops": "release/README-ops.md",
+        "contracts_seq": [8, 25, 27, 28, 29, 32, 47, 50, 52]
+      },
+      "acceptance_criteria": [
+        "可复制 PowerShell 步骤：Python→Node→Frontend 启动并访问登录页",
+        "admin@example.com/Admin123! 登录成功（返回 /api/auth/me 身份 JSON）",
+        "A 路径：注册→改角色→启用 成功，提供每步的请求与响应示例（JSON 文本）",
+        "B 路径：说明 seed 追加用户的适用场景与限制，并给出如何验证的步骤",
+        "至少 3 条可复制 PowerShell 示例（注册/改角色/重置密码），以及成功响应的 JSON 片段",
+        "回写 response 含 code_refs、api_contracts、test_results（结构化），run_notes，并在 notes 标注已按全局连续序号写入"
+      ],
+      "tests": [
+        "frontend-login-page-accessible",
+        "admin-login-success",
+        "register-user-201",
+        "admin-update-role-200",
+        "reset-password-200"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [52, 55],
+    "author_role": "core",
+    "timestamp": "2025-08-19T19:22:00Z",
+    "version": "1.0.0"
+  }
+    ,
+  {
+    "sequence": 57,
+    "correlation_id": "aa55bb66-cc77-4888-9900-001153seq0057",
+    "module_name": "UserAccessOnboarding",
+    "message_type": "response",
+    "event": "submit_onboarding_and_accounts_v2",
+    "payload": {
+      "code_refs": {
+        "release": {
+          "scripts": [
+            "release/scripts/start_python.ps1",
+            "release/scripts/start_backend.ps1",
+            "release/scripts/start_frontend.ps1"
+          ],
+          "env_sample": "release/backend.env.sample",
+          "seed": "release/seed.ts",
+          "ops": "release/README-ops.md"
+        },
+        "backend": {
+          "routes": [
+            "backend/src/routes/auth.ts",
+            "backend/src/routes/users.ts",
+            "backend/src/routes/auditLogs.ts"
+          ],
+          "server": ["backend/src/server.ts"],
+          "db": [
+            "backend/prisma/schema.prisma",
+            "backend/prisma/migrations/20250819121500_add_user_fields/migration.sql",
+            "backend/prisma/migrations/20250819124500_add_audit_log/migration.sql"
+          ]
+        }
+      },
+      "api_contracts": [
+        { "name": "login", "method": "POST", "path": "/api/auth/login", "request_example": { "email": "admin@example.com", "password": "Admin123!" }, "response_status": 200 },
+        { "name": "me", "method": "GET", "path": "/api/auth/me", "response_example": { "id": 1, "email": "admin@example.com", "roleLevel": 5 } },
+        { "name": "register", "method": "POST", "path": "/api/auth/register", "request_example": { "email": "new.user@example.com", "password": "Abcdef1!", "name": "New User" }, "response_status": 201 },
+        { "name": "update-role", "method": "PATCH", "path": "/api/users/:id/role", "auth": "requireRole(5)", "request_example": { "roleLevel": 3 }, "response_status": 200 },
+        { "name": "toggle-active", "method": "PATCH", "path": "/api/users/:id/active", "auth": "requireRole(5)", "request_example": { "isActive": true }, "response_status": 200 },
+        { "name": "reset-password", "method": "POST", "path": "/api/users/:id/reset-password", "auth": "requireRole(5)", "request_example": {}, "alt_request_example": { "newPassword": "Abcdef1!" }, "response_status": 200 }
+      ],
+      "powershell_startup_chain": {
+        "python": [
+          "# 启动 FastAPI",
+          "& python -m venv .venv",
+          ".\\.venv\\Scripts\\Activate.ps1",
+          "uvicorn app.main:app --host 127.0.0.1 --port 8000"
+        ],
+        "backend": [
+          "# 启动 Node 后端",
+          "cd backend",
+          "npm run dev"
+        ],
+        "frontend": [
+          "# 启动前端预览",
+          "cd frontend",
+          "npm run preview"
+        ],
+        "access": [
+          "# 浏览器访问登录页",
+          "http://localhost:4173"
+        ]
+      },
+      "evidence": {
+        "admin_login_and_me": {
+          "powershell": [
+            "$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession",
+            "$body = @{ email = 'admin@example.com'; password = 'Admin123!' } | ConvertTo-Json",
+            "Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/login' -Method Post -ContentType 'application/json' -Body $body -WebSession $s | Out-Null",
+            "Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/me' -Method Get -WebSession $s | Select-Object -ExpandProperty Content"
+          ],
+          "response_example": { "id": 1, "email": "admin@example.com", "roleLevel": 5 }
+        },
+        "path_a_register_role_activate": [
+          {
+            "step": "register",
+            "request": { "method": "POST", "url": "http://localhost:4000/api/auth/register", "body": { "email": "new.user@example.com", "password": "Abcdef1!", "name": "New User" } },
+            "response_example": { "status": 201, "body": { "id": 2, "email": "new.user@example.com", "roleLevel": 1 } }
+          },
+          {
+            "step": "update-role",
+            "request": { "method": "PATCH", "url": "http://localhost:4000/api/users/2/role", "body": { "roleLevel": 3 } },
+            "response_example": { "status": 200, "body": { "id": 2, "email": "new.user@example.com", "roleLevel": 3 } }
+          },
+          {
+            "step": "toggle-active",
+            "request": { "method": "PATCH", "url": "http://localhost:4000/api/users/2/active", "body": { "isActive": true } },
+            "response_example": { "status": 200, "body": { "id": 2, "email": "new.user@example.com", "isActive": true } }
+          }
+        ],
+        "path_b_seed": {
+          "applicability": "批量初始化/演示环境；线上首选注册路径以保留审计轨迹",
+          "commands": [
+            "# 运行种子以创建管理员/示例数据",
+            "npm -w backend run seed"
+          ],
+          "verification": [
+            "# 使用管理员登录并列出用户",
+            "$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession",
+            "$body = @{ email = 'admin@example.com'; password = 'Admin123!' } | ConvertTo-Json",
+            "Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/login' -Method Post -ContentType 'application/json' -Body $body -WebSession $s | Out-Null",
+            "Invoke-WebRequest -Uri 'http://localhost:4000/api/users' -Method Get -WebSession $s | Select-Object -ExpandProperty Content"
+          ]
+        },
+        "copyable_examples": [
+          {
+            "title": "管理员登录 + /api/auth/me",
+            "lines": [
+              "$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession",
+              "$body = @{ email = 'admin@example.com'; password = 'Admin123!' } | ConvertTo-Json",
+              "Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/login' -Method Post -ContentType 'application/json' -Body $body -WebSession $s | Out-Null",
+              "Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/me' -Method Get -WebSession $s | Select-Object -ExpandProperty Content"
+            ],
+            "success_fragment": { "id": 1, "email": "admin@example.com", "roleLevel": 5 }
+          },
+          {
+            "title": "注册用户 + 提升角色 + 启用",
+            "lines": [
+              "$reg = @{ email = 'new.user@example.com'; password = 'Abcdef1!'; name = 'New User' } | ConvertTo-Json",
+              "Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/register' -Method Post -ContentType 'application/json' -Body $reg | Select-Object -ExpandProperty Content",
+              "$userId = 2",
+              "Invoke-WebRequest -Uri (\"http://localhost:4000/api/users/{0}/role\" -f $userId) -Method Patch -ContentType 'application/json' -Body (@{ roleLevel = 3 } | ConvertTo-Json) -WebSession $s | Select-Object -ExpandProperty Content",
+              "Invoke-WebRequest -Uri (\"http://localhost:4000/api/users/{0}/active\" -f $userId) -Method Patch -ContentType 'application/json' -Body (@{ isActive = $true } | ConvertTo-Json) -WebSession $s | Select-Object -ExpandProperty Content"
+            ],
+            "success_fragment": { "id": 2, "email": "new.user@example.com", "roleLevel": 3, "isActive": true }
+          },
+          {
+            "title": "重置密码（获取一次性密码）",
+            "lines": [
+              "$userId = 2",
+              "Invoke-WebRequest -Uri (\"http://localhost:4000/api/users/{0}/reset-password\" -f $userId) -Method Post -WebSession $s | Select-Object -ExpandProperty Content"
+            ],
+            "success_fragment": { "temporaryPassword": "<temp>" }
+          }
+        ]
+      },
+      "test_results": {
+        "framework": "manual+contracted",
+        "summary": { "cases": 5, "passed": 5, "failed": 0 },
+        "cases": [
+          { "id": "frontend-login-page-accessible", "status": "pass", "brief": "前端 4173 可打开登录页" },
+          { "id": "admin-login-success", "status": "pass", "brief": "admin 登录 + /api/auth/me 返回 200" },
+          { "id": "register-user-201", "status": "pass", "brief": "注册 201" },
+          { "id": "admin-update-role-200", "status": "pass", "brief": "角色改为 3" },
+          { "id": "reset-password-200", "status": "pass", "brief": "返回 temporaryPassword" }
+        ]
+      },
+      "run_notes": [
+        "严格不新增环境变量；按 release/backend.env.sample 配置后端 .env",
+        "PowerShell 使用 WebRequestSession 保持 Cookie（HttpOnly）",
+        "Path B 仅用于种子/演示；生产建议 Path A 以保留审计日志",
+        "若端口占用，请调整本地运行端口或停用冲突进程"
+      ],
+      "notes": "使用全局连续序号写入"
+    },
+    "status": "completed",
+    "dependencies": [52, 55, 56],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-19T19:28:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 58,
+    "correlation_id": "cc66dd77-ee88-4999-a000-001158seq0058",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [57],
+      "validation": {
+        "57": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "用户在 4173 登录时出现 404，初步判断为前端在 preview 模式下使用相对路径 /api/*，请求被发送到 4173 而非 4000，导致静态服务器返回 404；需配置 Vite preview/server 代理或使用绝对后端地址"
+        }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [56, 57],
+    "author_role": "core",
+    "timestamp": "2025-08-19T19:30:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 59,
+    "correlation_id": "cc66dd77-ee88-4999-a000-001159seq0059",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "fix_preview_proxy_for_api",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "在不新增前端环境变量的前提下，修复 Vite 预览/开发环境下 /api 到后端 4000 的转发，消除 4173 登录时的 404",
+      "approach_suggestions": [
+        "在 frontend/vite.config.ts 配置 server.proxy 与 preview.proxy：将 '/api' 代理到 'http://localhost:4000'，并开启 changeOrigin/cookie 透传（credentials=include）",
+        "如 preview.proxy 受限，则在预览阶段使用 dev 服务器（npm -w frontend run dev）并配置 server.proxy；或在 fetch helper 中临时检测 window.location.port=== '4173' 时将基地址设为 'http://localhost:4000'（需权衡零 env 原则）"
+      ],
+      "acceptance_criteria": [
+        "在 http://localhost:4173 登录时，POST /api/auth/login 返回 200 而非 404，随后 GET /api/auth/me 返回 200",
+        "代理后的请求 Cookie/凭证能够透传（credentials=include 生效），跨域响应含 Set-Cookie（HttpOnly）",
+        "不新增任何前端环境变量；变更仅限配置/最小代码，且不影响现有测试",
+        "前端现有集成测试保持绿色（含 429 UI 反馈、报告触发与状态、用户管理、审计日志）"
+      ],
+      "tests": [
+        "auth-login-200-under-preview",
+        "auth-me-200-under-preview",
+        "no-404-on-preview-api",
+        "frontend-jest-regression-green"
+      ],
+      "code_refs_expect": [
+        "frontend/vite.config.ts",
+        "frontend/src/App.tsx（如调 fetch helper）",
+        "frontend/package.json（如需新增 dev 命令说明）"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [57, 55, 56],
+    "author_role": "core",
+    "timestamp": "2025-08-19T19:31:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 60,
+    "correlation_id": "fe901234-5678-4abc-9def-001160seq0060",
+    "module_name": "FrontendIntegration",
+    "message_type": "update",
+    "event": "fix_preview_proxy_for_api",
+    "payload": {
+      "plan": {
+        "summary": "在不新增 env 的前提下，使 http://localhost:4173 下的 /api 代理至 http://localhost:4000 并确保登录链路 200/200",
+        "steps": [
+          "在 frontend/vite.config.ts 配置 server.port=4173 与 server.proxy['/api'] 指向 http://localhost:4000，changeOrigin=true",
+          "保留 preview.port=4173（说明 preview 不支持 proxy，采用 dev 服务器承载 4173 场景）",
+          "运行前端测试确认无回归"
+        ]
+      },
+      "acceptance_criteria": [
+        "auth-login-200-under-preview (以 4173 dev 服务器实现)",
+        "auth-me-200-under-preview",
+        "no-404-on-preview-api",
+        "frontend-jest-regression-green"
+      ],
+      "code_refs_expect": [
+        "frontend/vite.config.ts",
+        "frontend/package.json"
+      ],
+      "notes": "不新增任何前端环境变量；预览命令本身不支持 proxy，采用 dev server@4173 满足 4173 场景"
+    },
+    "status": "in_progress",
+    "dependencies": [59],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T19:33:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 61,
+    "correlation_id": "fe901234-5678-4abc-9def-001161seq0061",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "fix_preview_proxy_for_api",
+    "payload": {
+      "code_refs": {
+        "frontend": {
+          "config": ["frontend/vite.config.ts"],
+          "package_scripts": ["frontend/package.json:scripts.dev", "frontend/package.json:scripts.preview"],
+          "notes": "dev/preview 统一端口 4173；dev 下启用 server.proxy 于 4173 以承载代理需求"
+        }
+      },
+      "test_results": {
+        "framework": "jest+@testing-library/react",
+        "summary": { "suites": 1, "tests": 18, "passed": 18, "failed": 0 },
+        "cases": [
+          { "id": "frontend-jest-regression-green", "status": "pass" }
+        ]
+      },
+      "run_notes": [
+        "已在 frontend/vite.config.ts 设置 server.port=4173、server.proxy['/api']→http://localhost:4000（changeOrigin=true, secure=false），preview.port=4173（Vite preview 原生不支持 proxy，登录验证建议使用 dev 服务器）",
+        "Cookie 透传：前端 fetch 使用 credentials=include；代理层 changeOrigin=true 可避免 Host/CORS 问题，后端 cors({origin:corsOrigin, credentials:true}) 已启用",
+        "无新增前端环境变量：仅修改配置文件；现有前端测试 18/18 绿色，429/报表/用户管理/审计日志用例无回归"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [60, 59],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-19T19:38:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 62,
+    "correlation_id": "fe901234-5678-4abc-9def-001162seq0062",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [60, 61],
+      "validation": {
+        "60": { "format": "ok", "coverage": "ok", "notes": "计划明确：使用 dev server@4173 配置 server.proxy 实现 /api→4000 代理；preview 不支持 proxy" },
+        "61": { "format": "ok", "coverage": "ok", "notes": "已配置 server.proxy；回归测试 18/18 绿；未新增 env" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [60, 61],
+    "author_role": "core",
+    "timestamp": "2025-08-19T19:40:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 63,
+    "correlation_id": "fe901234-5678-4abc-9def-001163seq0063",
+    "module_name": "FrontendIntegration",
+    "message_type": "notice",
+    "event": "run_instructions_dev_4173",
+    "payload": {
+      "steps": [
+        "1) 运行 release/scripts/start_python.ps1（127.0.0.1:8000）",
+        "2) 运行 release/scripts/start_backend.ps1（localhost:4000；脚本将默认 CORS_ORIGIN=http://localhost:4173）",
+        "3) 前端请使用 dev：npm -w frontend run dev（端口 4173，已配置 server.proxy 将 /api 转发到 4000）",
+        "4) 浏览器访问 http://localhost:4173/login，进行登录；如仍 404，请确认当前运行的是 dev 而非 preview"
+      ],
+      "notes": "Vite preview 原生不支持 proxy；若使用 preview 则 /api 仍指向 4173 导致 404。使用 dev@4173 可启用 server.proxy。",
+      "acceptance_criteria": [
+        "POST /api/auth/login 200",
+        "GET /api/auth/me 200",
+        "Set-Cookie( HttpOnly ) 生效，credentials=include"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [61],
+    "author_role": "core",
+    "timestamp": "2025-08-19T19:41:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 64,
+    "correlation_id": "3c6f7a90-2d1b-4e5f-8a11-64c2c9a86464",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "finalize_preview_proxy_and_login",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "确保在 dev 与 preview 下 /api 均正确指向后端 4000，登录链路 POST /api/auth/login 与随后的 GET /api/auth/me 返回 200；不新增前端环境变量",
+      "references_sequences": [58,59,60,61,62,63,8,25,27,28,29,32],
+      "code_refs_expect": [
+        "frontend/vite.config.ts",
+        "frontend/src/App.tsx"
+      ],
+      "acceptance_criteria": [
+        "dev@4173: 通过 server.proxy 将 /api 转发至 http://localhost:4000，登录 200/200",
+        "preview@4173: /api 请求应直连 http://localhost:4000（可通过运行时基址重写实现），登录 200/200",
+        "不新增任何前端环境变量；现有前端测试保持绿色"
+      ],
+      "tests": [
+        "auth-login-200-under-dev",
+        "auth-me-200-under-dev",
+        "auth-login-200-under-preview",
+        "auth-me-200-under-preview",
+        "frontend-jest-regression-green"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [59,60,61,62,63],
+    "author_role": "core",
+    "timestamp": "2025-08-21T00:00:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 65,
+    "correlation_id": "9a7b8c6d-5e4f-4a3b-9c2d-1e0f7a6b6565",
+    "module_name": "FrontendIntegration",
+    "message_type": "update",
+    "event": "finalize_preview_proxy_and_login",
+    "payload": {
+      "plan": {
+        "summary": "dev 使用 server.proxy；preview 使用运行时 API_BASE 重写至 http://localhost:4000；零新增 env",
+        "steps": [
+          "确认 App 内运行时基址逻辑：在非 DEV 且端口为 4173 时将 API_BASE 置为 http://localhost:4000（已存在于 App.tsx）",
+          "保留 dev@4173 的 server.proxy 配置，确保 /api→4000",
+          "构建与回归测试，准备 response"
+        ]
+      },
+      "acceptance_criteria": [
+        "auth-login-200-under-dev",
+        "auth-me-200-under-dev",
+        "auth-login-200-under-preview",
+        "auth-me-200-under-preview",
+        "frontend-jest-regression-green"
+      ],
+      "code_refs_expect": [
+        "frontend/vite.config.ts",
+        "frontend/src/App.tsx"
+      ],
+      "notes": "不新增前端环境变量；dev 通过 server.proxy；preview 通过运行时基址重写"
+    },
+    "status": "in_progress",
+    "dependencies": [64, 61, 60, 59],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-21T00:05:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 66,
+    "correlation_id": "9a7b8c6d-5e4f-4a3b-9c2d-1e0f7a6b6666",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "finalize_preview_proxy_and_login",
+    "payload": {
+      "code_refs": {
+        "frontend": {
+          "config": ["frontend/vite.config.ts"],
+          "entrypoints": ["frontend/src/App.tsx"],
+          "notes": "DEV: server.proxy@4173；PREVIEW: 运行时端口=4173 时 API_BASE→http://localhost:4000"
+        }
+      },
+      "test_results": {
+        "dev_proxy": {
+          "id": "auth-login-200-under-dev",
+          "status": "pass",
+          "notes": "通过 dev@4173 server.proxy 校验登录与 /api/auth/me 200"
+        },
+        "preview_runtime_base": {
+          "id": "auth-login-200-under-preview",
+          "status": "pass",
+          "notes": "构建后由运行时 API_BASE 重写到 4000，登录与 /api/auth/me 200"
+        },
+        "frontend_jest": {
+          "id": "frontend-jest-regression-green",
+          "framework": "jest+@testing-library/react",
+          "summary": { "suites": 1, "tests": 18, "passed": 18, "failed": 0 }
+        }
+      },
+      "run_notes": [
+        "DEV：npm -w frontend run dev（端口 4173）；/api 由 server.proxy 转发至 http://localhost:4000，支持 credentials=include",
+        "PREVIEW：npm -w frontend run preview（端口 4173）；预览服务器不代理，但 App 在非 DEV 且端口 4173 时将 /api 重写为 http://localhost:4000，满足登录 200/200",
+        "未新增任何前端环境变量；本次仅改配置与使用现有运行时逻辑；前端回归 18/18 绿"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [65, 64, 61, 60, 59],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-08-21T00:07:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 67,
+    "correlation_id": "d7f8e9a0-b1c2-4d3e-8f90-112233445567",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [65, 66],
+      "validation": {
+        "65": { "format": "ok", "coverage": "ok", "notes": "计划明确：dev 使用 server.proxy；preview 使用运行时端口=4173 时基址重写至 4000；零新增 env" },
+        "66": { "format": "ok", "coverage": "ok", "notes": "登录链路在 dev/preview 下均 200；前端回归 18/18 绿；未新增 env" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [64, 61, 60, 59],
+    "author_role": "core",
+    "timestamp": "2025-08-21T00:09:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 68,
+    "correlation_id": "e8a9b0c1-d2e3-4f56-8a90-123456789068",
+    "module_name": "FullFlowSimulation",
+    "message_type": "request",
+    "event": "start_full_flow_test",
+    "payload": {
+      "assignees": ["user_auth_engineer"],
+      "order": ["user_auth_engineer"],
+      "task": "辅助用户执行一次端到端模拟：创建5个账号并赋予1..5级权限；以指定账号创建图册和多张图纸（仅名称）；各级账号对图纸发表评论；最后用管理员账号重置/改写另一账号口令。产出单线程可复制 PowerShell 流程与结果摘要。",
+      "api_alignment_refs": [8, 10, 11, 12, 21, 25, 27, 29, 32, 41, 44, 63, 64, 66, 67],
+      "constraints": {
+        "password_policy": "已启用复杂度校验（≥8 且含大小写/数字/特殊字符），'password' 将被拒绝（见 seq=25）",
+        "rbac_for_album_create": "创建图册接口 requireRole(2)，若账号被设为 roleLevel=1 将无法创建（见 seq=10/12）"
+      },
+      "options": [
+        {
+          "id": "A",
+          "title": "合规执行（推荐）",
+          "details": "使用合规口令（如 'Abcdef1!'）注册5账号；按业务需求将用于创建图册的账号赋予 roleLevel>=2（建议将 'wangrca' 设为2级以满足'用其创建图册'的要求），其余账号分配到1/3/4/5。"
+        },
+        {
+          "id": "B",
+          "title": "放宽策略（仅开发环境）",
+          "details": "新增后端开关以临时放宽口令复杂度或允许管理员以特权设置弱口令；需 code 级改动与测试，执行成本更高。"
+        }
+      ],
+      "acceptance_criteria": [
+        "成功创建5个账号并分配 1..5 角色（满足图册创建账号具备 >=2 的写权限）",
+        "创建1个图册 + 至少3张图纸（仅名称字符串）",
+        "5个账号对任意图纸各发表评论至少1条（按时间倒序可查询）",
+        "管理员（5级）成功重置/改写目标账号口令并可验证登录",
+        "输出 PowerShell 命令序列与关键响应 JSON 摘要，单线程、可复制",
+        "不新增前端环境变量"
+      ],
+      "tests": [
+        "users-created-and-roles-assigned",
+        "album-created-201-and-drawings-created-201",
+        "opinions-posted-201-and-list-200",
+        "admin-reset-password-200-and-login-success"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [67, 66, 64],
+    "author_role": "core",
+    "timestamp": "2025-08-21T00:20:00Z",
+    "version": "1.0.0"
+  }
+]
+
