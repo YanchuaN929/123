@@ -20,12 +20,12 @@ afterAll(async () => {
 describe('albums & drawings', () => {
 	it('album-create-201 and albums-list-paginated', async () => {
 		const pw = 'PW1!aabb'
-		const adminEmail = `admin_${Date.now()}@ex.com`
-		await request(app).post('/api/auth/register').send({ email: adminEmail, password: pw })
-		const admin = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } })
+		const adminUsername = `admin_${Date.now()}`
+		await request(app).post('/api/auth/register').send({ username: adminUsername, password: pw })
+		const admin = await (prisma as any).user.findFirst({ where: { username: adminUsername } })
 		await prisma.user.update({ where: { id: admin.id }, data: { roleLevel: 5 } })
 		const agent = request.agent(app)
-		const login = await agent.post('/api/auth/login').send({ email: adminEmail, password: pw })
+		const login = await agent.post('/api/auth/login').send({ username: adminUsername, password: pw })
 		expect(login.status).toBe(200)
 
 		const create = await agent.post('/api/albums').send({ code: 'A001', projectNo: 'P100', plant: 'PL1' })

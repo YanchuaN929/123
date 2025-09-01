@@ -1,8 +1,11 @@
 import { Fragment, useEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Dialog, Transition } from '@headlessui/react'
 
-type User = { id: number, email: string, name?: string, roleLevel: number }
+type User = { id: number, email?: string, username?: string, name?: string, roleLevel: number }
+type Album = { id: number, code: string, projectNo: string, plant: string }
+type Drawing = { id: number, albumId: number, code: string, name: string, status: string }
+type Opinion = { id: number, drawingId: number, content: string, createdAt: string }
 
 type AuditLog = { id: number, userId: number, action: string, resource: string, targetId: number, result: string, timestamp: string }
 
@@ -204,6 +207,236 @@ function ReportsPage({ user }: { user: User }) {
 	)
 }
 
+function AlbumsPage() {
+    const [items, setItems] = useState<Album[]>([])
+    const [total, setTotal] = useState(0)
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+    const [projectNo, setProjectNo] = useState('')
+    const [plant, setPlant] = useState('')
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+
+    async function load(nextPage = page, nextPageSize = pageSize, nextProjectNo = projectNo, nextPlant = plant) {
+        setLoading(true)
+        setError('')
+        try {
+            const q = new URLSearchParams()
+            q.set('page', String(nextPage))
+            q.set('pageSize', String(nextPageSize))
+            if (nextProjectNo) q.set('projectNo', nextProjectNo)
+            if (nextPlant) q.set('plant', nextPlant)
+            const data = await api<Paged<Album>>(`/api/albums?${q.toString()}`)
+            setItems(data.items)
+            setTotal(data.total)
+            setPage(data.page)
+            setPageSize(data.pageSize)
+        } catch (err: any) {
+            setError(err.message)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        load(1, pageSize, '', '')
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+    return (
+        <div className="max-w-4xl space-y-4">
+            <h2 className="text-lg font-semibold">图册</h2>
+            <div className="bg-white shadow rounded p-4 space-y-3">
+                <div className="flex gap-2 items-end">
+                    <div>
+                        <label className="block text-sm">项目号</label>
+                        <input className="border rounded px-2 py-1" value={projectNo} onChange={e => setProjectNo(e.target.value)} />
+                    </div>
+                    <div>
+                        <label className="block text-sm">厂房</label>
+                        <input className="border rounded px-2 py-1" value={plant} onChange={e => setPlant(e.target.value)} />
+                    </div>
+                    <button onClick={() => load(1, pageSize, projectNo, plant)} className="rounded bg-blue-600 text-white px-3 py-1">查询</button>
+                </div>
+            </div>
+            {loading && <div role="status">Loading...</div>}
+            {error && <div role="status" className="text-red-600">加载失败: {error}</div>}
+            {!loading && !error && items.length === 0 && <div role="status">暂无数据</div>}
+            {!loading && !error && items.length > 0 && (
+                <table className="w-full border text-sm">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border px-2 py-1 text-left">ID</th>
+                            <th className="border px-2 py-1 text-left">Code</th>
+                            <th className="border px-2 py-1 text-left">ProjectNo</th>
+                            <th className="border px-2 py-1 text-left">Plant</th>
+                            <th className="border px-2 py-1 text-left">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map(a => (
+                            <tr key={a.id}>
+                                <td className="border px-2 py-1">{a.id}</td>
+                                <td className="border px-2 py-1">{a.code}</td>
+                                <td className="border px-2 py-1">{a.projectNo}</td>
+                                <td className="border px-2 py-1">{a.plant}</td>
+                                <td className="border px-2 py-1"><Link className="text-blue-600 underline" to={`/albums/${a.id}`}>查看图纸</Link></td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
+            <div className="flex items-center gap-2">
+                <button aria-label="prev-page" disabled={page <= 1} onClick={() => load(page - 1)} className="rounded bg-gray-700 text-white px-2 py-1 disabled:opacity-50">Prev</button>
+                <div className="text-sm">Page {page} / {totalPages}</div>
+                <button aria-label="next-page" disabled={page >= totalPages} onClick={() => load(page + 1)} className="rounded bg-gray-700 text-white px-2 py-1 disabled:opacity-50">Next</button>
+            </div>
+        </div>
+    )
+}
+
+function AlbumDetailPage() {
+    const { id } = useParams() as { id?: string }
+    const [items, setItems] = useState<Drawing[]>([])
+    const [total, setTotal] = useState(0)
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+
+    async function load(nextPage = page, nextPageSize = pageSize) {
+        setLoading(true)
+        setError('')
+        try {
+            const q = new URLSearchParams()
+            q.set('page', String(nextPage))
+            q.set('pageSize', String(nextPageSize))
+            const data = await api<Paged<Drawing>>(`/api/albums/${id}/drawings?${q.toString()}`)
+            setItems(data.items)
+            setTotal(data.total)
+            setPage(data.page)
+            setPageSize(data.pageSize)
+        } catch (err: any) {
+            setError(err.message)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        if (id) load(1, pageSize)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id])
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+    return (
+        <div className="max-w-4xl space-y-4">
+            <h2 className="text-lg font-semibold">图纸（图册 {id}）</h2>
+            {loading && <div role="status">Loading...</div>}
+            {error && <div role="status" className="text-red-600">加载失败: {error}</div>}
+            {!loading && !error && items.length === 0 && <div role="status">暂无数据</div>}
+            {!loading && !error && items.length > 0 && (
+                <table className="w-full border text-sm">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border px-2 py-1 text-left">ID</th>
+                            <th className="border px-2 py-1 text-left">Code</th>
+                            <th className="border px-2 py-1 text-left">Name</th>
+                            <th className="border px-2 py-1 text-left">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map(d => (
+                            <tr key={d.id}>
+                                <td className="border px-2 py-1">{d.id}</td>
+                                <td className="border px-2 py-1">{d.code}</td>
+                                <td className="border px-2 py-1">{d.name}</td>
+                                <td className="border px-2 py-1">{d.status}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
+            <div className="flex items-center gap-2">
+                <button aria-label="prev-page" disabled={page <= 1} onClick={() => load(page - 1)} className="rounded bg-gray-700 text-white px-2 py-1 disabled:opacity-50">Prev</button>
+                <div className="text-sm">Page {page} / {totalPages}</div>
+                <button aria-label="next-page" disabled={page >= totalPages} onClick={() => load(page + 1)} className="rounded bg-gray-700 text-white px-2 py-1 disabled:opacity-50">Next</button>
+            </div>
+        </div>
+    )
+}
+
+function MyOpinionsPage() {
+    const [items, setItems] = useState<Opinion[]>([])
+    const [total, setTotal] = useState(0)
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+
+    async function load(nextPage = page, nextPageSize = pageSize) {
+        setLoading(true)
+        setError('')
+        try {
+            const q = new URLSearchParams()
+            q.set('page', String(nextPage))
+            q.set('pageSize', String(nextPageSize))
+            const data = await api<Paged<Opinion>>(`/api/my/opinions?${q.toString()}`)
+            setItems(data.items)
+            setTotal(data.total)
+            setPage(data.page)
+            setPageSize(data.pageSize)
+        } catch (err: any) {
+            setError(err.message)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    useEffect(() => {
+        load(1, pageSize)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+    return (
+        <div className="max-w-3xl space-y-4">
+            <h2 className="text-lg font-semibold">我的意见</h2>
+            {loading && <div role="status">Loading...</div>}
+            {error && <div role="status" className="text-red-600">加载失败: {error}</div>}
+            {!loading && !error && items.length === 0 && <div role="status">暂无数据</div>}
+            {!loading && !error && items.length > 0 && (
+                <table className="w-full border text-sm">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border px-2 py-1 text-left">drawingId</th>
+                            <th className="border px-2 py-1 text-left">content</th>
+                            <th className="border px-2 py-1 text-left">createdAt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map(o => (
+                            <tr key={o.id}>
+                                <td className="border px-2 py-1">{o.drawingId}</td>
+                                <td className="border px-2 py-1">{o.content}</td>
+                                <td className="border px-2 py-1">{new Date(o.createdAt).toLocaleString()}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
+            <div className="flex items-center gap-2">
+                <button aria-label="prev-page" disabled={page <= 1} onClick={() => load(page - 1)} className="rounded bg-gray-700 text-white px-2 py-1 disabled:opacity-50">Prev</button>
+                <div className="text-sm">Page {page} / {totalPages}</div>
+                <button aria-label="next-page" disabled={page >= totalPages} onClick={() => load(page + 1)} className="rounded bg-gray-700 text-white px-2 py-1 disabled:opacity-50">Next</button>
+            </div>
+        </div>
+    )
+}
 function UserAdminPage({ user }: { user: User }) {
 	const [users, setUsers] = useState<Array<User & { isActive?: boolean }>>([])
 	const [loading, setLoading] = useState(true)
@@ -251,6 +484,21 @@ function UserAdminPage({ user }: { user: User }) {
 		}
 	}
 
+	async function onDeleteUser(targetId: number, roleLevel: number) {
+		if (roleLevel === 5) {
+			setStatusMsg('禁止删除管理员')
+			return
+		}
+		setStatusMsg('')
+		try {
+			await api(`/api/users/${targetId}`, { method: 'DELETE' })
+			setStatusMsg('已删除')
+			await loadUsers()
+		} catch (err: any) {
+			setStatusMsg(`删除失败: ${err.message}`)
+		}
+	}
+
 	if (user.roleLevel !== 5) {
 		return <div className="p-6">无权限访问</div>
 	}
@@ -266,7 +514,7 @@ function UserAdminPage({ user }: { user: User }) {
 					<thead>
 						<tr className="bg-gray-100">
 							<th className="border px-2 py-1 text-left">ID</th>
-							<th className="border px-2 py-1 text-left">Email</th>
+							<th className="border px-2 py-1 text-left">Username</th>
 							<th className="border px-2 py-1 text-left">Role</th>
 							<th className="border px-2 py-1 text-left">Actions</th>
 						</tr>
@@ -275,7 +523,7 @@ function UserAdminPage({ user }: { user: User }) {
 						{users.map(u => (
 							<tr key={u.id}>
 								<td className="border px-2 py-1">{u.id}</td>
-								<td className="border px-2 py-1">{u.email}</td>
+								<td className="border px-2 py-1">{u.username || u.email || '-'}</td>
 								<td className="border px-2 py-1">
 									<select aria-label={`role-${u.id}`} defaultValue={u.roleLevel} onChange={e => onUpdateRole(u.id, Number(e.target.value))} className="border rounded px-1 py-0.5">
 										{[1,2,3,4,5].map(l => (
@@ -285,6 +533,7 @@ function UserAdminPage({ user }: { user: User }) {
 								</td>
 								<td className="border px-2 py-1">
 									<button className="mr-2 rounded bg-blue-600 text-white px-2 py-1" onClick={() => onResetPassword(u.id)}>重置密码</button>
+									<button disabled={u.roleLevel === 5} className="rounded bg-red-600 text-white px-2 py-1 disabled:opacity-50" onClick={() => onDeleteUser(u.id, u.roleLevel)}>删除</button>
 								</td>
 							</tr>
 						))}
@@ -393,6 +642,13 @@ function AuditLogsPage({ user }: { user: User }) {
 
 function LayoutShell({ user }: { user: User | null }) {
 	const [open, setOpen] = useState(false)
+	async function onLogout() {
+		try {
+			await api('/api/auth/logout', { method: 'POST' })
+			window.history.replaceState(null, '', '/login')
+			window.dispatchEvent(new PopStateEvent('popstate'))
+		} catch {}
+	}
 	return (
 		<div className="min-h-screen bg-gray-50 text-gray-900">
 			<header className="px-4 py-3 shadow bg-white flex items-center justify-between">
@@ -409,15 +665,15 @@ function LayoutShell({ user }: { user: User | null }) {
 							<Link to="/admin/audit-logs" className="text-blue-600 hover:underline">AuditLogs</Link>
 						</>
 					)}
+					<button className="ml-4 px-3 py-1 rounded bg-gray-700 text-white" onClick={onLogout}>Logout</button>
 					<button className="ml-4 px-3 py-1 rounded bg-blue-600 text-white" onClick={() => setOpen(true)}>Open Modal</button>
 				</nav>
 			</header>
 			<main className="p-6">
 				<Routes>
-					<Route path="/albums" element={<div>Albums List (placeholder)</div>} />
-					<Route path="/albums/:id" element={<div>Album Detail (placeholder)</div>} />
-					<Route path="/drawings/:id" element={<div>Drawing Detail (placeholder)</div>} />
-					<Route path="/my-opinions" element={<div>My Opinions (placeholder)</div>} />
+					<Route path="/albums" element={<AlbumsPage />} />
+					<Route path="/albums/:id" element={<AlbumDetailPage />} />
+					<Route path="/my-opinions" element={<MyOpinionsPage />} />
 					{user && <Route path="/reports" element={<ReportsPage user={user} />} />}
 					{user && <Route path="/admin" element={<UserAdminPage user={user} />} />}
 					{user && <Route path="/admin/audit-logs" element={<AuditLogsPage user={user} />} />}
@@ -450,14 +706,14 @@ function LoginPage() {
 	const { setUser } = useAuth()
 	const location = useLocation() as any
 	const from = location.state?.from?.pathname || '/albums'
-	const [email, setEmail] = useState('admin@example.com')
+	const [username, setUsername] = useState('admin')
 	const [password, setPassword] = useState('Admin123!')
 	const [error, setError] = useState<string | null>(null)
 	async function onSubmit(e: React.FormEvent) {
 		e.preventDefault()
 		setError(null)
 		try {
-			await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+			await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) })
 			const me = await api<User>('/api/auth/me')
 			setUser(me)
 			window.history.replaceState(null, '', from)
@@ -471,7 +727,7 @@ function LoginPage() {
 			<form onSubmit={onSubmit} className="bg-white shadow rounded p-6 space-y-4 w-full max-w-sm">
 				<h2 className="text-lg font-semibold">Login</h2>
 				{error && <div className="text-red-600 text-sm">{error}</div>}
-				<input className="w-full border rounded px-3 py-2" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
+				<input className="w-full border rounded px-3 py-2" placeholder="Username" value={username} onChange={e => setUsername(e.target.value)} />
 				<input className="w-full border rounded px-3 py-2" placeholder="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} />
 				<button className="w-full rounded bg-blue-600 text-white py-2 hover:bg-blue-700">Sign in</button>
 			</form>

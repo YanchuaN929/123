@@ -27,12 +27,12 @@ describe('reports gateway', () => {
 		}
 		// create admin and login
 		const pw = 'PW1!aabb'
-		const adminEmail = `admin_${Date.now()}@ex.com`
-		await request(app).post('/api/auth/register').send({ email: adminEmail, password: pw })
-		const admin = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } })
+		const adminUsername = `admin_${Date.now()}`
+		await request(app).post('/api/auth/register').send({ username: adminUsername, password: pw })
+		const admin = await (prisma as any).user.findFirst({ where: { username: adminUsername } })
 		await prisma.user.update({ where: { id: admin.id }, data: { roleLevel: 5 } })
 		const agent = request.agent(app)
-		await agent.post('/api/auth/login').send({ email: adminEmail, password: pw })
+		await agent.post('/api/auth/login').send({ username: adminUsername, password: pw })
 
 		const res = await agent.post('/api/reports/generate').send({ projectNo: 'P100', range: '2025Q1' })
 		// Accept both 202 (when python running) or 502/504 when not; but when 202 ensure shape
@@ -48,12 +48,12 @@ describe('reports gateway', () => {
 		process.env.PY_GATEWAY_TIMEOUT_MS = '10'
 		const app2 = createServer()
 		const pw = 'PW1!aabb'
-		const adminEmail = `admin_${Date.now()}@ex.com`
-		await request(app2).post('/api/auth/register').send({ email: adminEmail, password: pw })
-		const admin = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } })
+		const adminUsername = `admin_${Date.now()}`
+		await request(app2).post('/api/auth/register').send({ username: adminUsername, password: pw })
+		const admin = await (prisma as any).user.findFirst({ where: { username: adminUsername } })
 		await prisma.user.update({ where: { id: admin.id }, data: { roleLevel: 5 } })
 		const agent = request.agent(app2)
-		await agent.post('/api/auth/login').send({ email: adminEmail, password: pw })
+		await agent.post('/api/auth/login').send({ username: adminUsername, password: pw })
 
 		const res = await agent.post('/api/reports/generate').send({ projectNo: 'P100', range: '2025Q1' })
 		expect(res.status).toBe(504)
@@ -61,12 +61,12 @@ describe('reports gateway', () => {
 
 	it('status proxy 200 or error mapping (404 passthrough; 5xx->502; timeout->504)', async () => {
 		const pw = 'PW1!aabb'
-		const adminEmail = `admin_${Date.now()}@ex.com`
-		await request(app).post('/api/auth/register').send({ email: adminEmail, password: pw })
-		const admin = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } })
+		const adminUsername = `admin_${Date.now()}`
+		await request(app).post('/api/auth/register').send({ username: adminUsername, password: pw })
+		const admin = await (prisma as any).user.findFirst({ where: { username: adminUsername } })
 		await prisma.user.update({ where: { id: admin.id }, data: { roleLevel: 5 } })
 		const agent = request.agent(app)
-		await agent.post('/api/auth/login').send({ email: adminEmail, password: pw })
+		await agent.post('/api/auth/login').send({ username: adminUsername, password: pw })
 		const res = await agent.get('/api/reports/does-not-exist/status')
 		// Either 404 passthrough (if python running) or 502/504 if not
 		if (res.status === 404) {

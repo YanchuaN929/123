@@ -29,18 +29,13 @@ Monorepo with frontend (React + Vite + TS + Tailwind + Headless UI), backend (Ex
 
 .\release\scripts\kill_ports.ps1 -Ports 4000,4173 
 # 停止指定端口进程 
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release\scripts\start_backend.ps1
-# 启动后端服务
-npm -w backend run dev
-# 启动后端服务
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release\scripts\start_frontend.ps1
-# 启动前端服务
-npm -w frontend run dev
-# 启动前端服务
-powershell -NoProfile -ExecutionPolicy Bypass -File .\release\scripts\kill_ports.ps1 -Ports 4173
-# 停止前端服务
-powershell -NoProfile -Command "Start-Process -WindowStyle Hidden FilePath npm -ArgumentList '-w','frontend','run','preview'"
-# 启动前端服务（preview）
+
+
+npm -w backend run prisma:generate
+# 生成 prisma client
+
+npm -w backend run prisma:migrate
+# 迁移数据库
 
 # 启动3个服务：Python、Backend、Frontend
 # Python（FastAPI）——仅首次需要创建 venv；若已在运行请跳过启动行，仅做健康检查
@@ -74,12 +69,64 @@ $me = Invoke-RestMethod -Uri 'http://localhost:4000/api/auth/me' -Method Get -We
 $me | ConvertTo-Json -Compress
 
 # 批量注册5个用户
+# 前置：确保已完成步骤1，变量 $s 为管理员已登录的 WebRequestSession
 $ts = Get-Date -UFormat %s
-$emails = @("u1_$ts@ex.com","u2_$ts@ex.com","u3_$ts@ex.com","u4_$ts@ex.com","u5_$ts@ex.com")
+$users = 'wangrca','mengzy','liangqd','yanwei','wangdd'
+$domain = '@ex.com'
+$emails = @()
 $ids = @()
-1..5 | ForEach-Object {
-  $regBody = @{ email = $emails[$_-1]; password = 'Abcdef1!'; name = "User$_" } | ConvertTo-Json
+
+for ($i=0; $i -lt $users.Count; $i++) {
+  $email = "$($users[$i])$ts$domain"
+  $emails += $email
+  $regBody = @{ email = $email; password = 'Abcdef1!'; name = $users[$i] } | ConvertTo-Json
   $res = Invoke-RestMethod -Uri 'http://localhost:4000/api/auth/register' -Method Post -ContentType 'application/json' -Body $regBody
   $ids += $res.id
 }
-"REGISTER_IDS=" + ($ids -join ',')
+
+"REGISTERED:"
+for ($i=0; $i -lt $users.Count; $i++) {
+  "{0} -> {1} (id={2})" -f $users[$i], $emails[$i], $ids[$i]
+}
+
+# 账户创建图纸
+
+$ts = Get-Date -UFormat %s
+
+# 登录 mengzy（应为 roleLevel=2）
+$sMeng = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$bodyMeng = @{ email = $EmailMeng; password = 'Abcdef1!' } | ConvertTo-Json
+Invoke-RestMethod -Uri 'http://localhost:4000/api/auth/login' -Method Post -ContentType 'application/json' -Body $bodyMeng -WebSession $sMeng | Out-Null
+
+# 创建图册
+$alb = Invoke-RestMethod -Uri 'http://localhost:4000/api/albums' -Method Post -ContentType 'application/json' -Body (@{ code = "ALB_$ts"; projectNo = 'P100'; plant = 'A' } | ConvertTo-Json) -WebSession $sMeng
+$albumId = $alb.id
+"ALBUM_ID=$albumId"
+
+# 创建 3 张图纸
+$drawIds = @()
+1..3 | ForEach-Object {
+  $dr = Invoke-RestMethod -Uri 'http://localhost:4000/api/drawings' -Method Post -ContentType 'application/json' -Body (@{ albumId = $albumId; code = ("D{0}_{1}" -f $_,$ts); name = ("Drawing {0}" -f $_); status = 'new' } | ConvertTo-Json) -WebSession $sMeng
+  $drawIds += $dr.id
+}
+"DRAW_IDS=" + ($drawIds -join ',')
+# 选定其中一张用来评论
+$TargetDrawId = $drawIds[0]
+"TARGET_DRAW=$TargetDrawId"
+
+# 验证图纸 28 的评论数量≥3
+$opinions = Invoke-RestMethod -Uri 'http://localhost:4000/api/drawings/28/opinions' -Method Get
+$opinions | ConvertTo-Json -Compress
+
+# 可选：查看相册与图纸
+Invoke-RestMethod -Uri 'http://localhost:4000/api/albums/27' -Method Get | ConvertTo-Json -Compress
+Invoke-RestMethod -Uri 'http://localhost:4000/api/albums/27/drawings?page=1&pageSize=10' -Method Get | ConvertTo-Json -Compress
+
+# 登录管理员拿到会话
+$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$body = @{ email = 'mengzy1755862173.02506@ex.com'; password = 'Admin123!' } | ConvertTo-Json
+Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/login' -Method Post -ContentType 'application/json' -Body $body -WebSession $s | Out-Null
+
+# 带会话获取图纸 28 的评论
+$opinions = Invoke-RestMethod -Uri 'http://localhost:4000/api/drawings/28/opinions' -Method Get -WebSession $s
+$opinions | ConvertTo-Json -Compress

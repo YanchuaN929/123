@@ -4,14 +4,13 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "pretest": "prisma generate",
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:generate": "prisma generate",
-    "test": "jest --passWithNoTests --runInBand",
-    "test:reports": "jest --passWithNoTests --runInBand --json --outputFile ../reports/backend-jest.json",
+    "test": "jest --passWithNoTests --runInBand --detectOpenHandles --forceExit",
+    "test:reports": "jest --passWithNoTests --runInBand --detectOpenHandles --forceExit --json --outputFile ../reports/backend-jest.json",
     "seed": "ts-node-dev --transpile-only src/seed.ts"
   },
   "dependencies": {

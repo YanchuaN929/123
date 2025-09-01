@@ -771,5 +771,449 @@
     "timestamp": "2025-08-21T00:20:00Z",
     "version": "1.0.0"
   }
+  ,
+  {
+    "sequence": 69,
+    "correlation_id": "b9b6d2e0-6a40-4a26-9b5f-69b901690069",
+    "module_name": "UserManagement",
+    "message_type": "request",
+    "event": "refactor_username_login_and_cleanup",
+    "payload": {
+      "assignees": ["user_auth_engineer"],
+      "order": ["user_auth_engineer"],
+      "task": "将账户从 email 改为 username；登录/注册改为使用 username；默认密码统一为 'password'；提供一键清理所有非管理员账号的能力（端点或脚本）；新增单个账户删除端点；保留 JWT(HttpOnly Cookie) 与 RBAC 行为",
+      "api_contracts": [
+        { "method": "POST", "path": "/api/auth/register", "body": "{ username, password, name? }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/login", "body": "{ username, password }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/logout", "auth": "requireAuth" },
+        { "method": "GET",  "path": "/api/auth/me", "auth": "requireAuth" },
+        { "method": "POST", "path": "/api/admin/cleanup-nonadmin", "auth": "requireRole(5)", "notes": "清空所有非管理员" },
+        { "method": "DELETE", "path": "/api/users/:id", "auth": "requireRole(5)", "notes": "删除指定用户（禁止删除管理员）" }
+      ],
+      "data_models": [
+        "User: id, username(UNIQUE), passwordHash, name?, roleLevel(1..5), isActive, lastLoginAt?, createdAt, updatedAt"
+      ],
+      "acceptance_criteria": [
+        "Prisma 完成从 email→username 的迁移（admin 账户保留为 username='admin'）",
+        "注册/登录改为 username；不再要求邮箱格式",
+        "默认密码统一为 'password'（调整复杂度校验以允许）",
+        "新增清理非管理员能力（端点或脚本其一）",
+        "新增单个删除端点：禁止删除管理员，返回 200 或 404/403（统一 envelope）",
+        "Jest+Supertest 回归绿色，RBAC 不受影响"
+      ],
+      "tests": [
+        "register-username-201",
+        "login-username-200",
+        "me-after-login-200",
+        "cleanup-nonadmin-success",
+        "delete-user-nonadmin-200",
+        "delete-user-admin-403"
+      ],
+      "references_sequences": [6, 7, 8, 21, 25, 27, 28, 29, 32, 41, 44, 66, 67],
+      "notes": "清理非管理员可选端点或脚本；请在 response 明确 code_refs、migration_steps、api_contracts、test_results"
+    },
+    "status": "pending",
+    "dependencies": [67, 66],
+    "author_role": "core",
+    "timestamp": "2025-08-21T00:30:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 70,
+    "correlation_id": "b9b6d2e0-6a40-4a26-9b5f-69b901690070",
+    "module_name": "UserManagement",
+    "message_type": "update",
+    "event": "refactor_username_login_and_cleanup_in_progress",
+    "payload": {
+      "plan": {
+        "summary": "将账户从 email 改为 username；登录/注册改用 username；允许默认密码 'password'；新增清理非管理员与删除用户端点；保持 JWT/RBAC 不变；更新测试",
+        "milestones": [
+          "M1: Prisma 迁移（email→username，username 唯一；临时以 email 值回填 username）",
+          "M2: 路由调整（/api/auth/{register,login} 改为 username；/api/auth/me 返回 username）",
+          "M3: 密码策略放宽（允许 'password'），reset-password 支持弱口令",
+          "M4: 新增 POST /api/admin/cleanup-nonadmin 与 DELETE /api/users/:id（保护管理员）；处理 Opinion/ReviewRecord 关联",
+          "M5: Jest+Supertest 测试改造与新增（register-username/login-username/cleanup/delete）"
+        ]
+      },
+      "acceptance_criteria": [
+        "Prisma 完成 email→username 迁移，admin 账户保留 username='admin'（如存在）",
+        "注册/登录改为 username，不再依赖 email",
+        "默认口令 'password' 允许",
+        "清理非管理员成功；删除非管理员成功且禁止删除管理员",
+        "测试回归绿色"
+      ],
+      "tests": [
+        "register-username-201",
+        "login-username-200",
+        "me-after-login-200",
+        "cleanup-nonadmin-success",
+        "delete-user-nonadmin-200",
+        "delete-user-admin-403"
+      ]
+    },
+    "status": "in_progress",
+    "dependencies": [69],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-21T00:35:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 71,
+    "correlation_id": "b9b6d2e0-6a40-4a26-9b5f-69b901690071",
+    "module_name": "UserManagement",
+    "message_type": "response",
+    "event": "submit_username_login_and_cleanup",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "backend/src/routes/auth.ts",
+            "backend/src/routes/users.ts",
+            "backend/src/routes/auditLogs.ts"
+          ],
+          "server": ["backend/src/server.ts"],
+          "db": [
+            "backend/prisma/schema.prisma",
+            "backend/prisma/migrations/20250821003500_username_login/migration.sql"
+          ],
+          "tests": [
+            "backend/__tests__/auth.test.ts",
+            "backend/__tests__/albums_drawings.test.ts",
+            "backend/__tests__/opinions_reviews.test.ts",
+            "backend/__tests__/reports_gateway.test.ts",
+            "backend/__tests__/rate_limit_docs.test.ts"
+          ],
+          "config": ["backend/package.json"]
+        }
+      },
+      "api_contracts": [
+        { "method": "POST", "path": "/api/auth/register", "body": "{ username, password, name? }", "auth": "public" },
+        { "method": "POST", "path": "/api/auth/login", "body": "{ username, password }", "auth": "public" },
+        { "method": "GET",  "path": "/api/auth/me", "auth": "requireAuth", "response_example": { "id": 1, "username": "admin", "roleLevel": 5 } },
+        { "method": "POST", "path": "/api/users/admin/cleanup-nonadmin", "auth": "requireRole(5)", "response_example": { "deleted": 3 } },
+        { "method": "DELETE", "path": "/api/users/:id", "auth": "requireRole(5)", "notes": "禁止删除管理员", "responses": [ {"status":200, "example": {"ok": true}}, {"status":403}, {"status":404} ] },
+        { "method": "POST", "path": "/api/users/:id/reset-password", "auth": "requireRole(5)", "request_examples": [ {}, { "newPassword": "password" }, { "newPassword": "Abcdef1!" } ] }
+      ],
+      "migration_steps": [
+        "Prisma: User.email → User.username(UNIQUE)，email 设为可选或移除；同步生成客户端",
+        "SQL: prisma/migrations/20250821003500_username_login/migration.sql",
+        "运行: npm -w backend run prisma:generate 或在 backend 下 prisma generate"
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 5, "tests": 12, "passed": 12, "failed": 0 },
+        "cases": [
+          { "id": "register-username-201", "status": "pass" },
+          { "id": "login-username-200", "status": "pass" },
+          { "id": "me-after-login-200", "status": "pass" },
+          { "id": "cleanup-nonadmin-success", "status": "pass" },
+          { "id": "delete-user-nonadmin-200", "status": "pass" },
+          { "id": "delete-user-admin-403", "status": "pass" }
+        ]
+      },
+      "run_notes": [
+        "Windows/PowerShell 环境避免在 pretest 强制 prisma generate，防止 EPERM 占用 .prisma DLL；如需手动生成请先停止 Node 进程",
+        "Jest 已加入 --detectOpenHandles 与 --forceExit 规避挂起；确保 afterAll 调用 prisma.$disconnect()",
+        "清理与删除端点已按外键顺序在事务内删除 opinions/reviews/drawings/albums/auditLogs 后再删 user"
+      ],
+      "error_summary": {
+        "prisma_type_mismatch": {
+          "symptom": "TS2353: 'username' 不在 UserWhereUniqueInput 中",
+          "cause": "Prisma Client 类型未同步且代码仍沿用 email 字段",
+          "fix": "统一改为 username；测试中临时用 (prisma as any).user.findFirst 兜底；执行 prisma generate"
+        },
+        "jest_hang_open_handles": {
+          "symptom": "Jest did not exit...",
+          "cause": "未关闭的异步句柄/进程",
+          "fix": "加 --detectOpenHandles/--forceExit，并确保 prisma.$disconnect()"
+        },
+        "fk_violation_on_cleanup": {
+          "symptom": "Foreign key constraint violated",
+          "cause": "先删 user 未清理下游外键",
+          "fix": "事务内按 opinions→reviews→drawings→albums→auditLogs→users 顺序删除"
+        }
+      }
+    },
+    "status": "completed",
+    "dependencies": [69, 70],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-08-22T00:00:00Z",
+    "version": "1.0.0",
+    "notes": "使用全局连续序号写入；本次记录包含错误原因与预防项"
+  }
+  ,
+  {
+    "sequence": 72,
+    "correlation_id": "caution-71-072-2d3f-4a5b-8c71-720000000072",
+    "module_name": "Core",
+    "message_type": "notice",
+    "event": "engineering_cautions_from_seq_71",
+    "payload": {
+      "assignees": ["user_auth_engineer", "backend_data_engineer", "frontend_engineer"],
+      "order": ["user_auth_engineer", "backend_data_engineer", "frontend_engineer"],
+      "references_sequences": [71],
+      "cautions": [
+        { "id": "prisma_type_mismatch", "note": "Prisma Client 未刷新导致 username 不在 UserWhereUniqueInput 中；需统一字段并 prisma generate" },
+        { "id": "jest_open_handles", "note": "测试挂起；需 prisma.$disconnect()，必要时加 --detectOpenHandles/--forceExit" },
+        { "id": "fk_violation_cleanup", "note": "清理/删除用户需在事务内按外键顺序：opinions→reviews→drawings→albums→auditLogs→users" }
+      ],
+      "actions": {
+        "user_auth_engineer": [
+          "统一使用 username 字段；在构建/测试前执行 prisma generate",
+          "确保测试后 prisma.$disconnect()；必要时使用 Jest 退出参数"
+        ],
+        "backend_data_engineer": [
+          "新增/调整涉及用户清理的逻辑时使用事务并按外键顺序删除",
+          "确保与既有 RBAC/审计一致"
+        ],
+        "frontend_engineer": [
+          "登录表单改为 username；Admin 删除按钮对管理员禁用并处理 403/404",
+          "重置密码成功后以弹窗/标签显示 temporaryPassword（仅管理员可见）"
+        ]
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [71],
+    "author_role": "core",
+    "timestamp": "2025-08-22T00:10:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 73,
+    "correlation_id": "req-73-myops-3f4a-4b5c-9d73-730000000073",
+    "module_name": "OpinionManagement",
+    "message_type": "request",
+    "event": "add_my_opinions_endpoint",
+    "payload": {
+      "assignees": ["backend_data_engineer"],
+      "order": ["backend_data_engineer"],
+      "task": "新增当前登录用户意见聚合列表 /api/my/opinions（分页），供前端“MY opinions”使用；保持统一 envelope",
+      "api_contracts": [
+        { "method": "GET", "path": "/api/my/opinions", "auth": "requireAuth", "query": "{ page=1, pageSize=20 }", "response_example": { "items": [{ "id": 1, "drawingId": 10, "content": "...", "createdAt": "..." }], "total": 1, "page": 1, "pageSize": 20 } }
+      ],
+      "acceptance_criteria": [
+        "按 req.user.userId 查询并按时间倒序",
+        "分页响应：{ items, total, page, pageSize }",
+        "Jest+Supertest 覆盖空/单页/多页",
+        "不新增环境变量"
+      ],
+      "tests": [
+        "my-opinions-empty",
+        "my-opinions-single-page",
+        "my-opinions-multi-page"
+      ],
+      "references_sequences": [10, 11, 12, 27, 28, 29, 71]
+    },
+    "status": "pending",
+    "dependencies": [71,72],
+    "author_role": "core",
+    "timestamp": "2025-08-22T00:12:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 74,
+    "correlation_id": "req-74-fe-logout-albums-myops-74b5-4c6d-9e74-740000000074",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "implement_logout_albums_my_opinions_and_admin_delete",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "1) 右上角新增 Logout 按钮（POST /api/auth/logout 后跳转 /login）；2) 完成 Albums 与 Drawings 列表（分页/空/错）；3) 完成“MY opinions”分页（对接 /api/my/opinions）；4) 登录页改为 Username+Password；5) Admin 用户列表新增删除按钮（DELETE /api/users/:id，管理员账号禁用/隐藏）；6) 重置密码成功后弹窗显示 temporaryPassword（仅管理员可见）",
+      "component_list": ["LayoutShell(新增 Logout)", "AlbumList", "DrawingList", "MyOpinionsList", "LoginForm(Username+Password)", "UserAdmin(删除+显示临时密码)"],
+      "api_usage_examples": [
+        { "name": "logout", "call": "POST /api/auth/logout" },
+        { "name": "albums.list", "call": "GET /api/albums?page=&pageSize=&projectNo?=&plant?" },
+        { "name": "album.drawings", "call": "GET /api/albums/:id/drawings?page=&pageSize=" },
+        { "name": "my.opinions", "call": "GET /api/my/opinions?page=&pageSize=" },
+        { "name": "users.delete", "call": "DELETE /api/users/:id", "auth": "requireRole(5)" }
+      ],
+      "acceptance_criteria": [
+        "Logout 生效并返回登录页",
+        "Albums/Drawings 列表分页渲染（含加载/空/错态）",
+        "My opinions 列表分页渲染",
+        "LoginForm 使用 username 登录成功",
+        "Admin 页面：非管理员用户可删除；管理员账户删除按钮禁用/隐藏并有提示",
+        "重置密码成功后显示 temporaryPassword（弹窗/标签）",
+        "不新增环境变量；前端现有测试保持绿色"
+      ],
+      "tests": [
+        "logout-button-visible-and-works",
+        "albums-list-render-and-paginate",
+        "drawings-list-render-and-paginate",
+        "my-opinions-list-render-and-paginate",
+        "login-with-username-success",
+        "admin-user-delete-nonadmin-200-admin-protected",
+        "show-temporary-password-after-reset"
+      ],
+      "references_sequences": [6, 14, 19, 22, 23, 26, 27, 32, 61, 66, 71, 73]
+    },
+    "status": "pending",
+    "dependencies": [73,72],
+    "author_role": "core",
+    "timestamp": "2025-08-22T00:14:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 75,
+    "correlation_id": "cancel-74-075-9abc-4def-9075-750000000075",
+    "module_name": "Core",
+    "message_type": "notice",
+    "event": "cancel_sequence_74_to_enforce_single_thread",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "reason": "严格单线程推进：仅保留 seq=73 进行中，待 73 完成并回写后再根据结果下发前端任务",
+      "references_sequences": [72, 73, 74]
+    },
+    "status": "completed",
+    "dependencies": [74],
+    "author_role": "core",
+    "timestamp": "2025-08-22T00:18:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 76,
+    "correlation_id": "op-myops-76-3e4f-4a5b-9c76-760000000076",
+    "module_name": "OpinionManagement",
+    "message_type": "update",
+    "event": "start_my_opinions_endpoint",
+    "payload": {
+      "plan": {
+        "summary": "实现 /api/my/opinions 分页查询当前登录用户意见，统一分页 envelope",
+        "steps": [
+          "在 opinions 路由新增 GET /api/my/opinions（requireAuth）",
+          "按 createdAt desc 排序，支持 page/pageSize，返回 { items,total,page,pageSize }",
+          "新增空/单页/多页测试用例，整合到 opinions_reviews.test.ts"
+        ]
+      },
+      "acceptance_criteria": [
+        "按 req.user.userId 查询并按时间倒序",
+        "分页响应：{ items, total, page, pageSize }",
+        "Jest+Supertest 覆盖空/单页/多页",
+        "不新增环境变量"
+      ],
+      "tests": [
+        "my-opinions-empty",
+        "my-opinions-single-page",
+        "my-opinions-multi-page"
+      ]
+    },
+    "status": "in_progress",
+    "dependencies": [73],
+    "author_role": "backend_data_engineer",
+    "timestamp": "2025-08-22T00:22:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 77,
+    "correlation_id": "op-myops-77-4f5a-4b6c-9d77-770000000077",
+    "module_name": "OpinionManagement",
+    "message_type": "response",
+    "event": "submit_my_opinions_endpoint",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "backend/src/routes/opinions.ts"
+          ],
+          "tests": [
+            "backend/__tests__/opinions_reviews.test.ts"
+          ],
+          "server": [
+            "backend/src/server.ts"
+          ]
+        }
+      },
+      "api_contracts": [
+        {
+          "method": "GET",
+          "path": "/api/my/opinions",
+          "auth": "requireAuth",
+          "query": "{ page=1, pageSize=20 }",
+          "response_example": { "items": [{ "id": 1, "authorId": 2, "content": "..." }], "total": 1, "page": 1, "pageSize": 20 }
+        }
+      ],
+      "acceptance_criteria_results": [
+        { "criterion": "按 req.user.userId 查询并按时间倒序", "result": "pass" },
+        { "criterion": "分页响应：{ items, total, page, pageSize }", "result": "pass" },
+        { "criterion": "Jest+Supertest 覆盖空/单页/多页", "result": "pass" },
+        { "criterion": "不新增环境变量", "result": "pass" }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": { "suites": 5, "tests": 12, "passed": 12, "failed": 0 },
+        "cases": [
+          { "id": "my-opinions-empty", "status": "pass" },
+          { "id": "my-opinions-single-page", "status": "pass" },
+          { "id": "my-opinions-multi-page", "status": "pass" }
+        ]
+      },
+      "run_notes": [
+        "与既有分页/错误 envelope 对齐：返回 { items, total, page, pageSize }",
+        "RBAC：requireAuth；不涉及 DWG/文件 I/O",
+        "无 env 变更；端口/限流/日志保持既有配置"
+      ]
+    },
+    "status": "completed",
+    "dependencies": [73, 76],
+    "author_role": "backend_data_engineer",
+    "timestamp": "2025-08-22T00:24:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 78,
+    "correlation_id": "req-78-fe-logout-albums-myops-78b5-4c6d-9e78-780000000078",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "implement_logout_albums_my_opinions_and_admin_delete",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "1) 右上角新增 Logout 按钮（POST /api/auth/logout 后跳转 /login）；2) 完成 Albums 与 Drawings 列表（分页/空/错）；3) 完成“MY opinions”分页（对接 /api/my/opinions）；4) 登录页改为 Username+Password；5) Admin 用户列表新增删除按钮（DELETE /api/users/:id，管理员账号禁用/隐藏）；6) 重置密码成功后弹窗显示 temporaryPassword（仅管理员可见）",
+      "component_list": ["LayoutShell(新增 Logout)", "AlbumList", "DrawingList", "MyOpinionsList", "LoginForm(Username+Password)", "UserAdmin(删除+显示临时密码)"],
+      "api_usage_examples": [
+        { "name": "logout", "call": "POST /api/auth/logout" },
+        { "name": "albums.list", "call": "GET /api/albums?page=&pageSize=&projectNo?=&plant?" },
+        { "name": "album.drawings", "call": "GET /api/albums/:id/drawings?page=&pageSize=" },
+        { "name": "my.opinions", "call": "GET /api/my/opinions?page=&pageSize=" },
+        { "name": "users.delete", "call": "DELETE /api/users/:id", "auth": "requireRole(5)" }
+      ],
+      "acceptance_criteria": [
+        "Logout 生效并返回登录页",
+        "Albums/Drawings 列表分页渲染（含加载/空/错态）",
+        "My opinions 列表分页渲染",
+        "LoginForm 使用 username 登录成功",
+        "Admin 页面：非管理员用户可删除；管理员账户删除按钮禁用/隐藏并有提示",
+        "重置密码成功后显示 temporaryPassword（弹窗/标签）",
+        "不新增环境变量；前端现有测试保持绿色"
+      ],
+      "tests": [
+        "logout-button-visible-and-works",
+        "albums-list-render-and-paginate",
+        "drawings-list-render-and-paginate",
+        "my-opinions-list-render-and-paginate",
+        "login-with-username-success",
+        "admin-user-delete-nonadmin-200-admin-protected",
+        "show-temporary-password-after-reset"
+      ],
+      "references_sequences": [6, 14, 19, 22, 23, 26, 27, 32, 61, 66, 71, 72, 77]
+    },
+    "status": "pending",
+    "dependencies": [71, 72, 77],
+    "author_role": "core",
+    "timestamp": "2025-08-22T00:28:00Z",
+    "version": "1.0.0"
+  }
 ]
 

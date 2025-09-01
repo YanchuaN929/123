@@ -6,6 +6,19 @@ import { sendError } from '../middleware/errors'
 const prisma = new PrismaClient()
 export const opinionsRouter = Router()
 
+// GET /api/my/opinions
+opinionsRouter.get('/my/opinions', requireAuth, async (req, res) => {
+  const userId = req.user!.userId
+  const page = Math.max(1, Number(req.query.page ?? 1))
+  const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize ?? 20)))
+  const where: any = { authorId: userId }
+  const [total, items] = await Promise.all([
+    prisma.opinion.count({ where }),
+    prisma.opinion.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page-1)*pageSize, take: pageSize })
+  ])
+  return res.json({ items, total, page, pageSize })
+})
+
 // GET /api/drawings/:id/opinions?authorId=
 opinionsRouter.get('/drawings/:id/opinions', requireAuth, async (req, res) => {
 	const id = Number(req.params.id)
