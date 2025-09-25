@@ -11,7 +11,8 @@
     "prisma:generate": "prisma generate",
     "test": "jest --passWithNoTests --runInBand --detectOpenHandles --forceExit",
     "test:reports": "jest --passWithNoTests --runInBand --detectOpenHandles --forceExit --json --outputFile ../reports/backend-jest.json",
-    "seed": "ts-node-dev --transpile-only src/seed.ts"
+    "seed": "ts-node-dev --transpile-only src/seed.ts",
+    "set-admin-password": "node scripts/set_admin_password.js"
   },
   "dependencies": {
     "@prisma/client": "^5.18.0",

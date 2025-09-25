@@ -59,6 +59,7 @@ Start-Process cmd -ArgumentList "/c","npm run dev"
 
 (Invoke-WebRequest -Uri http://localhost:4000/api/health -UseBasicParsing).Content
 
+# 启动浏览器
 Start-Process "http://localhost:4173"
 
 # 管理员登陆并验证身份
@@ -130,3 +131,10 @@ Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/login' -Method Post -Cont
 # 带会话获取图纸 28 的评论
 $opinions = Invoke-RestMethod -Uri 'http://localhost:4000/api/drawings/28/opinions' -Method Get -WebSession $s
 $opinions | ConvertTo-Json -Compress
+
+# 临时检测
+node scripts/set_admin_password.js password --force
+$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$body = @{ username='admin'; password='password' } | ConvertTo-Json
+Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/login' -Method Post -ContentType 'application/json' -Body $body -WebSession $s | Out-Null
+Invoke-WebRequest -Uri 'http://localhost:4000/api/auth/me' -Method Get -WebSession $s | Select-Object -ExpandProperty Content

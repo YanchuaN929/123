@@ -713,7 +713,8 @@ function LoginPage() {
 		e.preventDefault()
 		setError(null)
 		try {
-			await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) })
+			const payload = { username, password, email: username && username.includes('@') ? username : `${username}@example.com` }
+			await api('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) })
 			const me = await api<User>('/api/auth/me')
 			setUser(me)
 			window.history.replaceState(null, '', from)
