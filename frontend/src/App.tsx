@@ -640,66 +640,68 @@ function AuditLogsPage({ user }: { user: User }) {
 	)
 }
 
-function LayoutShell({ user }: { user: User | null }) {
-	const [open, setOpen] = useState(false)
-	async function onLogout() {
-		try {
-			await api('/api/auth/logout', { method: 'POST' })
-			window.history.replaceState(null, '', '/login')
-			window.dispatchEvent(new PopStateEvent('popstate'))
-		} catch {}
-	}
-	return (
-		<div className="min-h-screen bg-gray-50 text-gray-900">
-			<header className="px-4 py-3 shadow bg-white flex items-center justify-between">
-				<h1 className="text-lg font-semibold">OA Frontend</h1>
-				<nav className="space-x-4">
-					<Link to="/albums" className="text-blue-600 hover:underline">Albums</Link>
-					<Link to="/my-opinions" className="text-blue-600 hover:underline">My Opinions</Link>
-					{(user?.roleLevel ?? 0) >= 2 && (
-						<Link to="/reports" className="text-blue-600 hover:underline">Reports</Link>
-					)}
-					{user?.roleLevel === 5 && (
-						<>
-							<Link to="/admin" className="text-blue-600 hover:underline">Admin</Link>
-							<Link to="/admin/audit-logs" className="text-blue-600 hover:underline">AuditLogs</Link>
-						</>
-					)}
-					<button className="ml-4 px-3 py-1 rounded bg-gray-700 text-white" onClick={onLogout}>Logout</button>
-					<button className="ml-4 px-3 py-1 rounded bg-blue-600 text-white" onClick={() => setOpen(true)}>Open Modal</button>
-				</nav>
-			</header>
-			<main className="p-6">
-				<Routes>
-					<Route path="/albums" element={<AlbumsPage />} />
-					<Route path="/albums/:id" element={<AlbumDetailPage />} />
-					<Route path="/my-opinions" element={<MyOpinionsPage />} />
-					{user && <Route path="/reports" element={<ReportsPage user={user} />} />}
-					{user && <Route path="/admin" element={<UserAdminPage user={user} />} />}
-					{user && <Route path="/admin/audit-logs" element={<AuditLogsPage user={user} />} />}
-				</Routes>
-			</main>
-			<Transition.Root show={open} as={Fragment}>
-				<Dialog as="div" className="relative z-10" onClose={setOpen}>
-					<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
-						<div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
-					</Transition.Child>
-					<div className="fixed inset-0 z-10 overflow-y-auto">
-						<div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-							<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enterTo="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leaveFrom="opacity-100 translate-y-0 sm:scale-100" leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-								<Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
-									<Dialog.Title as="h3" className="text-base font-semibold leading-6 text-gray-900">Hello Headless UI</Dialog.Title>
-									<div className="mt-5 sm:mt-6">
-										<button className="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700" onClick={() => setOpen(false)}>Close</button>
-									</div>
-								</Dialog.Panel>
-							</Transition.Child>
-						</div>
-					</div>
-				</Dialog>
-			</Transition.Root>
-		</div>
-	)
+function LayoutShell() {
+    const { user, loading } = useAuth()
+    const [open, setOpen] = useState(false)
+    if (loading) return <div className="p-6">Loading...</div>
+    async function onLogout() {
+        try {
+            await api('/api/auth/logout', { method: 'POST' })
+            window.history.replaceState(null, '', '/login')
+            window.dispatchEvent(new PopStateEvent('popstate'))
+        } catch {}
+    }
+    return (
+        <div className="min-h-screen bg-gray-50 text-gray-900">
+            <header className="px-4 py-3 shadow bg-white flex items-center justify-between">
+                <h1 className="text-lg font-semibold">OA Frontend</h1>
+                <nav className="space-x-4">
+                    <Link to="/albums" className="text-blue-600 hover:underline">Albums</Link>
+                    <Link to="/my-opinions" className="text-blue-600 hover:underline">My Opinions</Link>
+                    {(user?.roleLevel ?? 0) >= 2 && (
+                        <Link to="/reports" className="text-blue-600 hover:underline">Reports</Link>
+                    )}
+                    {user?.roleLevel === 5 && (
+                        <>
+                            <Link to="/admin" className="text-blue-600 hover:underline">Admin</Link>
+                            <Link to="/admin/audit-logs" className="text-blue-600 hover:underline">AuditLogs</Link>
+                        </>
+                    )}
+                    <button className="ml-4 px-3 py-1 rounded bg-gray-700 text-white" onClick={onLogout}>Logout</button>
+                    <button className="ml-4 px-3 py-1 rounded bg-blue-600 text-white" onClick={() => setOpen(true)}>Open Modal</button>
+                </nav>
+            </header>
+            <main className="p-6">
+                <Routes>
+                    <Route path="/albums" element={<AlbumsPage />} />
+                    <Route path="/albums/:id" element={<AlbumDetailPage />} />
+                    <Route path="/my-opinions" element={<MyOpinionsPage />} />
+                    {user && <Route path="/reports" element={<ReportsPage user={user} />} />}
+                    {user && <Route path="/admin" element={<UserAdminPage user={user} />} />}
+                    {user && <Route path="/admin/audit-logs" element={<AuditLogsPage user={user} />} />}
+                </Routes>
+            </main>
+            <Transition.Root show={open} as={Fragment}>
+                <Dialog as="div" className="relative z-10" onClose={setOpen}>
+                    <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+                        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+                    </Transition.Child>
+                    <div className="fixed inset-0 z-10 overflow-y-auto">
+                        <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                            <Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enterTo="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leaveFrom="opacity-100 translate-y-0 sm:scale-100" leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+                                <Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                                    <Dialog.Title as="h3" className="text-base font-semibold leading-6 text-gray-900">Hello Headless UI</Dialog.Title>
+                                    <div className="mt-5 sm:mt-6">
+                                        <button className="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700" onClick={() => setOpen(false)}>Close</button>
+                                    </div>
+                                </Dialog.Panel>
+                            </Transition.Child>
+                        </div>
+                    </div>
+                </Dialog>
+            </Transition.Root>
+        </div>
+    )
 }
 
 function LoginPage() {
@@ -707,14 +709,13 @@ function LoginPage() {
 	const location = useLocation() as any
 	const from = location.state?.from?.pathname || '/albums'
 	const [username, setUsername] = useState('admin')
-	const [password, setPassword] = useState('Admin123!')
+	const [password, setPassword] = useState('password')
 	const [error, setError] = useState<string | null>(null)
 	async function onSubmit(e: React.FormEvent) {
 		e.preventDefault()
 		setError(null)
 		try {
-			const payload = { username, password, email: username && username.includes('@') ? username : `${username}@example.com` }
-			await api('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) })
+			await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) })
 			const me = await api<User>('/api/auth/me')
 			setUser(me)
 			window.history.replaceState(null, '', from)
@@ -737,14 +738,12 @@ function LoginPage() {
 }
 
 export default function App() {
-	const { user, loading } = useAuth()
-	if (loading) return <div className="p-6">Loading...</div>
-	return (
-		<Routes>
-			<Route path="/login" element={<LoginPage />} />
-			<Route path="/*" element={<RequireAuth><LayoutShell user={user} /></RequireAuth>} />
-		</Routes>
-	)
+    return (
+        <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/*" element={<RequireAuth><LayoutShell /></RequireAuth>} />
+        </Routes>
+    )
 }
 
 
