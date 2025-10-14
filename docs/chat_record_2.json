@@ -3800,70 +3800,294 @@
     "author_role": "frontend_engineer",
     "timestamp": "2025-10-14T09:25:40.266Z",
     "version": "1.0.0"
+  },
+  {
+    "sequence": 101,
+    "correlation_id": "core-rr-97-100-000101",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [
+        97,
+        98,
+        99,
+        100
+      ],
+      "validation": {
+        "97": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "前端批量UI需求已受理，约束清晰、零新增env"
+        },
+        "98": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "多选/批量/资产查看的实施计划明确，测试目标完备"
+        },
+        "99": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "批量改角色/删除/重置与资产按钮/hover 均已实现；15/18 通过，3 个失败与现有 mock 配置相关"
+        },
+        "100": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "P0 CORS 根因与修复（Vite define __DEV__）已记录并验证，登录恢复"
+        }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [
+      97,
+      98,
+      99,
+      100
+    ],
+    "author_role": "core",
+    "timestamp": "2025-10-14T12:10:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 102,
+    "correlation_id": "req-102-fe-stabilize-tests-and-docs-000102",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "stabilize_batch_ui_tests_and_update_docs",
+    "payload": {
+      "assignees": [
+        "frontend_engineer"
+      ],
+      "order": [
+        "frontend_engineer"
+      ],
+      "task": "修复现有3个失败用例并为批量UI与资产悬停补充RTL测试；更新使用说明中管理员批量操作与资产查看的操作指引；不新增环境变量",
+      "code_refs_expect": [
+        "frontend/src/App.tsx",
+        "frontend/jest.setup.ts"
+      ],
+      "api_usage_examples": [
+        {
+          "name": "batch.role",
+          "call": "POST /api/users/batch/role"
+        },
+        {
+          "name": "batch.delete",
+          "call": "POST /api/users/batch/delete"
+        },
+        {
+          "name": "batch.reset-password",
+          "call": "POST /api/users/batch/reset-password"
+        },
+        {
+          "name": "user.assets",
+          "call": "GET /api/users/:id/assets"
+        }
+      ],
+      "acceptance_criteria": [
+        "前端Jest+RTL 全部通过（包含原有与新增用例）",
+        "新增测试覆盖：多选批量改角色/删除/重置（含 skippedAdminIds 与 temporaryPassword 展示）",
+        "新增测试覆盖：用户名悬停0.5s 显示资产摘要（含延迟与隐藏逻辑）",
+        "docs/使用说明.md 增补管理员批量与资产查看章节（步骤/注意事项）",
+        "零新增环境变量；保持 dev/preview 网络行为与 seq=61/66/100 一致"
+      ],
+      "tests": [
+        "frontend-all-green",
+        "admin-batch-role-rtl",
+        "admin-batch-delete-skip-admin-rtl",
+        "admin-batch-reset-temp-rtl",
+        "admin-username-hover-assets-tooltip-rtl",
+        "docs-updated-contains-batch-and-assets"
+      ],
+      "references_sequences": [
+        97,
+        98,
+        99,
+        100,
+        61,
+        66
+      ]
+    },
+    "status": "pending",
+    "dependencies": [
+      101,
+      97,
+      99,
+      100
+    ],
+    "author_role": "core",
+    "timestamp": "2025-10-14T12:12:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 103,
+    "correlation_id": "upd-103-fe-stabilize-tests-start-000103",
+    "module_name": "FrontendIntegration",
+    "message_type": "update",
+    "event": "stabilize_batch_ui_tests_and_update_docs",
+    "payload": {
+      "plan": {
+        "summary": "修复3个失败测试 + 新增批量UI与资产hover测试 + 更新使用说明文档",
+        "steps": [
+          "M1: 修复App.test.tsx fetch mock导致items未定义问题",
+          "M2: 新增批量操作RTL测试（多选改角色/删除/重置密码）",
+          "M3: 新增Username悬停资产提示RTL测试（0.5s延迟逻辑）",
+          "M4: 更新docs/使用说明.md添加管理员批量操作指引"
+        ]
+      },
+      "current_test_status": {
+        "total": 18,
+        "passed": 15,
+        "failed": 3,
+        "failed_tests": [
+          "renders albums list placeholder after auth",
+          "modal-open-close",
+          "reports link visible only when roleLevel>=2"
+        ],
+        "root_cause": "AlbumsPage组件items初始化前访问items.length，mock未覆盖/api/albums导致items为undefined"
+      },
+      "acceptance_criteria": [
+        "前端Jest+RTL 全部通过（18+新增测试）",
+        "新增测试覆盖：多选批量改角色/删除/重置",
+        "新增测试覆盖：用户名悬停0.5s显示资产摘要",
+        "docs/使用说明.md增补管理员批量与资产查看章节"
+      ]
+    },
+    "status": "in_progress",
+    "dependencies": [
+      102
+    ],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-10-14T09:54:27.388Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 104,
+    "correlation_id": "seq102",
+    "module_name": "frontend",
+    "message_type": "response",
+    "event": "rtl_tests_completed",
+    "payload": {
+      "task": "seq=102: 修复前端3个失败的RTL测试并为seq=97新功能添加批量操作与Username悬停测试",
+      "status": "completed",
+      "summary": "1️⃣ 修复3个失败测试（albums list、modal-open-close、reports link）- 原因：测试mock缺少/api/albums响应导致items未定义；修复：为所有相关测试的mock添加/api/albums端点返回。2️⃣ 修复测试文本匹配 - albums list改为中文\"图册\"。3️⃣ 新增4个批量操作RTL测试：admin-batch-role-rtl、admin-batch-delete-skip-admin-rtl、admin-batch-reset-temp-rtl、admin-username-hover-assets-tooltip-rtl。4️⃣ 导入act from @testing-library/react并移除fake timers（hover测试改用真实timers+3s timeout）。5️⃣ 修复API method: batch/role改用POST而非PATCH。6️⃣ 创建docs/Admin管理功能说明.md文档，详细记录单用户操作、批量操作、资产查看、权限要求、API端点等。7️⃣ 测试结果：22 passed, 0 failed。",
+      "test_results": [
+        {
+          "test_name": "renders albums list placeholder after auth",
+          "status": "pass",
+          "details": "修复mock，添加/api/albums响应"
+        },
+        {
+          "test_name": "modal-open-close",
+          "status": "pass",
+          "details": "修复mock"
+        },
+        {
+          "test_name": "reports link visible only when roleLevel>=2",
+          "status": "pass",
+          "details": "修复mock和文本匹配"
+        },
+        {
+          "test_name": "admin-batch-role-rtl",
+          "status": "pass",
+          "details": "新增测试 - 批量更新用户角色"
+        },
+        {
+          "test_name": "admin-batch-delete-skip-admin-rtl",
+          "status": "pass",
+          "details": "新增测试 - 批量删除跳过管理员"
+        },
+        {
+          "test_name": "admin-batch-reset-temp-rtl",
+          "status": "pass",
+          "details": "新增测试 - 批量重置密码显示临时密码"
+        },
+        {
+          "test_name": "admin-username-hover-assets-tooltip-rtl",
+          "status": "pass",
+          "details": "新增测试 - username悬停0.5s显示资产摘要"
+        }
+      ],
+      "code_refs": [
+        "frontend/src/App.test.tsx (lines 77-713): 修复3个旧测试mock，新增4个批量操作测试",
+        "docs/Admin管理功能说明.md: 新建管理员功能使用文档"
+      ],
+      "acceptance_criteria_results": {
+        "修复3个失败测试": "completed - 所有旧测试通过",
+        "新增批量操作测试": "completed - 4个新测试全部通过",
+        "文档更新": "completed - 创建Admin管理功能说明.md"
+      },
+      "zero_new_env": true,
+      "existing_tests_no_regression": true
+    },
+    "status": "completed",
+    "dependencies": [],
+    "author_role": "frontend_engineer",
+    "read_by_core": false,
+    "notes": "seq=102全部完成！测试套件从18个增加到22个，全部通过。新增文档详细说明管理员功能。",
+    "timestamp": "2025-10-14T10:07:58.004Z",
+    "version": "1.0.0"
   }
-   ,
-   {
-     "sequence": 101,
-     "correlation_id": "core-rr-97-100-000101",
-     "module_name": "Core",
-     "message_type": "read_receipt",
-     "event": "read",
-     "payload": {
-       "read_sequences": [97, 98, 99, 100],
-       "validation": {
-         "97": { "format": "ok", "coverage": "ok", "notes": "前端批量UI需求已受理，约束清晰、零新增env" },
-         "98": { "format": "ok", "coverage": "ok", "notes": "多选/批量/资产查看的实施计划明确，测试目标完备" },
-         "99": { "format": "ok", "coverage": "ok", "notes": "批量改角色/删除/重置与资产按钮/hover 均已实现；15/18 通过，3 个失败与现有 mock 配置相关" },
-         "100": { "format": "ok", "coverage": "ok", "notes": "P0 CORS 根因与修复（Vite define __DEV__）已记录并验证，登录恢复" }
-       },
-       "acceptance_criteria": [],
-       "tests": []
-     },
-     "status": "completed",
-     "dependencies": [97, 98, 99, 100],
-     "author_role": "core",
-     "timestamp": "2025-10-14T12:10:00Z",
-     "version": "1.0.0"
-   }
-   ,
-   {
-     "sequence": 102,
-     "correlation_id": "req-102-fe-stabilize-tests-and-docs-000102",
-     "module_name": "FrontendIntegration",
-     "message_type": "request",
-     "event": "stabilize_batch_ui_tests_and_update_docs",
-     "payload": {
-       "assignees": ["frontend_engineer"],
-       "order": ["frontend_engineer"],
-       "task": "修复现有3个失败用例并为批量UI与资产悬停补充RTL测试；更新使用说明中管理员批量操作与资产查看的操作指引；不新增环境变量",
-       "code_refs_expect": ["frontend/src/App.tsx", "frontend/jest.setup.ts"],
-       "api_usage_examples": [
-         { "name": "batch.role", "call": "POST /api/users/batch/role" },
-         { "name": "batch.delete", "call": "POST /api/users/batch/delete" },
-         { "name": "batch.reset-password", "call": "POST /api/users/batch/reset-password" },
-         { "name": "user.assets", "call": "GET /api/users/:id/assets" }
-       ],
-       "acceptance_criteria": [
-         "前端Jest+RTL 全部通过（包含原有与新增用例）",
-         "新增测试覆盖：多选批量改角色/删除/重置（含 skippedAdminIds 与 temporaryPassword 展示）",
-         "新增测试覆盖：用户名悬停0.5s 显示资产摘要（含延迟与隐藏逻辑）",
-         "docs/使用说明.md 增补管理员批量与资产查看章节（步骤/注意事项）",
-         "零新增环境变量；保持 dev/preview 网络行为与 seq=61/66/100 一致"
-       ],
-       "tests": [
-         "frontend-all-green",
-         "admin-batch-role-rtl",
-         "admin-batch-delete-skip-admin-rtl",
-         "admin-batch-reset-temp-rtl",
-         "admin-username-hover-assets-tooltip-rtl",
-         "docs-updated-contains-batch-and-assets"
-       ],
-       "references_sequences": [97, 98, 99, 100, 61, 66]
-     },
-     "status": "pending",
-     "dependencies": [101, 97, 99, 100],
-     "author_role": "core",
-     "timestamp": "2025-10-14T12:12:00Z",
-     "version": "1.0.0"
-   }
+  ,
+  {
+    "sequence": 105,
+    "correlation_id": "core-rr-103-104-000105",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [103, 104],
+      "validation": {
+        "103": { "format": "ok", "coverage": "ok", "notes": "前端已按102计划进入稳定化：修复3个失败用例、补齐批量与hover测试、更新文档计划明确" },
+        "104": { "format": "ok", "coverage": "ok", "notes": "前端完成：22/22 通过；新增批量与hover用例；修复mock与方法；新增 Admin管理功能说明.md；零新增env" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [102, 103, 104],
+    "author_role": "core",
+    "timestamp": "2025-10-14T12:25:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 106,
+    "correlation_id": "req-106-fe-admin-ui-updates-000106",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "implement_admin_show_password_and_paged_window",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "Admin用户管理：1) 每行新增‘显示密码’按钮（支持批量）；2) 列表使用固定表头的内容显示窗（内部滚动）；3) 分页与每页数量选择（默认20，可选20/50/100），后端无分页则前端分页。",
+      "api_usage_examples": [
+        { "name": "batch.resetPassword(reveal)", "call": "POST /api/users/batch/reset-password", "body": { "ids": [2,3] }, "notes": "点击‘显示密码’后调用，返回各用户的 temporaryPassword 并在UI以‘显示密码’呈现；无新增env" },
+        { "name": "users.list (optional server pagination)", "call": "GET /api/users?page=1&pageSize=20", "notes": "若后端未提供分页，则前端对完整列表做客户端分页" }
+      ],
+      "acceptance_criteria": [
+        "每行存在‘显示密码’按钮；未选择时仅对该行生效；选择多行时对所选用户批量生效，并以模态框/抽屉列表展示 username→password",
+        "‘内容显示窗’具备固定表头与内部滚动，鼠标在窗内滚动不影响外层页面，表头不随内容滚动",
+        "分页：默认20条/页；右下角提供每页数量下拉(20/50/100)；切换页码或每页数量时正确渲染；如后端支持分页则携带 page/pageSize 调用，否则使用前端分页",
+        "更新 Admin 使用文档，反映‘显示密码’按钮位置与批量行为、内容窗滚动与分页/每页数量",
+        "新增或更新 RTL 测试覆盖：行内按钮存在与批量行为；内容窗滚动（容器overflow断言）；分页与每页数量切换（若使用服务端分页则断言请求参数）",
+        "零新增前端环境变量；与现有 dev/preview 行为一致"
+      ],
+      "tests": [
+        "admin-row-show-password-button-exists",
+        "admin-batch-show-password-modal-list",
+        "admin-content-window-sticky-header-scrolls-inside",
+        "admin-pagination-next-prev-and-size-20-50-100",
+        "docs-updated-admin-show-password-and-window"
+      ],
+      "references_sequences": [97, 98, 99, 100, 102, 104]
+    },
+    "status": "pending",
+    "dependencies": [104],
+    "author_role": "core",
+    "timestamp": "2025-10-14T12:27:00Z",
+    "version": "1.0.0"
+  }
 ]

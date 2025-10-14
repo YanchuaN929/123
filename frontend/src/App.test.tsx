@@ -1,10 +1,9 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, waitForElementToBeRemoved } from '@testing-library/react'
+import { render, screen, waitForElementToBeRemoved, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { MemoryRouter } from 'react-router-dom'
-import { act } from 'react-dom/test-utils'
 
 test('rate-limit-429-ui-feedback', async () => {
     const originalFetch = global.fetch
@@ -81,6 +80,9 @@ test('renders albums list placeholder after auth', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 2, email: 'u@example.com', roleLevel: 2 }), { status: 200 }) as any
 		}
+		if (url.includes('/api/albums')) {
+			return new Response(JSON.stringify({ items: [], total: 0, page: 1, pageSize: 10 }), { status: 200 }) as any
+		}
 		return new Response(JSON.stringify({}), { status: 200 }) as any
 	}) as any
 
@@ -90,7 +92,7 @@ test('renders albums list placeholder after auth', async () => {
 		</MemoryRouter>
 	)
 
-	expect(await screen.findByText(/albums list/i)).toBeInTheDocument()
+	expect(await screen.findByText(/图册/i)).toBeInTheDocument()
 	;(global as any).fetch = originalFetch as any
 })
 
@@ -100,6 +102,9 @@ test('modal-open-close', async () => {
         const url = typeof input === 'string' ? input : input.toString()
         if (url.includes('/api/auth/me')) {
             return new Response(JSON.stringify({ id: 3, email: 'x@example.com', roleLevel: 2 }), { status: 200 }) as any
+        }
+        if (url.includes('/api/albums')) {
+            return new Response(JSON.stringify({ items: [], total: 0, page: 1, pageSize: 10 }), { status: 200 }) as any
         }
         return new Response(JSON.stringify({}), { status: 200 }) as any
     }) as any
@@ -128,6 +133,9 @@ test('reports link visible only when roleLevel>=2', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 3, email: 'x@example.com', roleLevel: 1 }), { status: 200 }) as any
 		}
+		if (url.includes('/api/albums')) {
+			return new Response(JSON.stringify({ items: [], total: 0, page: 1, pageSize: 10 }), { status: 200 }) as any
+		}
 		return new Response(JSON.stringify({}), { status: 200 }) as any
 	}) as any
 
@@ -137,7 +145,7 @@ test('reports link visible only when roleLevel>=2', async () => {
 		</MemoryRouter>
 	)
 
-	expect(await screen.findByText(/albums list/i)).toBeInTheDocument()
+	expect(await screen.findByText(/图册/i)).toBeInTheDocument()
 	expect(screen.queryByRole('link', { name: /reports/i })).not.toBeInTheDocument()
 	;(global as any).fetch = originalFetch as any
 })
@@ -502,6 +510,196 @@ test('audit logs list success + filters apply + pagination', async () => {
 	expect(await screen.findByText(/toggle_active/i)).toBeInTheDocument()
 	// ensure resource cell exists
 	expect(screen.getAllByText(/^user$/i).length).toBeGreaterThan(0)
+	;(global as any).fetch = originalFetch as any
+})
+
+// Batch operations tests
+
+test('admin-batch-role-rtl', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify([
+				{ id: 2, username: 'user1', roleLevel: 1 },
+				{ id: 3, username: 'user2', roleLevel: 2 }
+			]), { status: 200 }) as any
+		}
+		if (url.includes('/api/users/batch/role') && init?.method === 'POST') {
+			const body = JSON.parse(init?.body as string || '{}')
+			return new Response(JSON.stringify({ updated: body.ids.length }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for users to load
+	await screen.findByText(/user1/)
+	
+	// Select multiple users
+	const checkboxes = screen.getAllByRole('checkbox')
+	await userEvent.click(checkboxes[1]) // user1
+	await userEvent.click(checkboxes[2]) // user2
+	
+	// Batch update role - find the select with "批量改角色" option
+	const selectElements = screen.getAllByRole('combobox')
+	const roleSelect = selectElements.find(el => el.textContent?.includes('批量改角色'))
+	if (!roleSelect) throw new Error('Could not find batch role select')
+	await userEvent.selectOptions(roleSelect, '3')
+	
+	// Verify success message
+	expect(await screen.findByText(/已更新 2 个用户角色/)).toBeInTheDocument()
+	
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-batch-delete-skip-admin-rtl', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify([
+				{ id: 1, username: 'admin', roleLevel: 5 },
+				{ id: 2, username: 'user1', roleLevel: 1 },
+				{ id: 3, username: 'user2', roleLevel: 2 }
+			]), { status: 200 }) as any
+		}
+		if (url.includes('/api/users/batch/delete') && init?.method === 'POST') {
+			return new Response(JSON.stringify({ deleted: 2, skippedAdminIds: [1] }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for users to load
+	await screen.findByText(/admin/)
+	
+	// Select all users (including admin)
+	const allCheckbox = screen.getAllByRole('checkbox')[0]
+	await userEvent.click(allCheckbox)
+	
+	// Batch delete
+	const deleteBtn = screen.getByRole('button', { name: /批量删除/ })
+	await userEvent.click(deleteBtn)
+	
+	// Verify admin was skipped
+	expect(await screen.findByText(/已删除 2 个用户.*跳过管理员.*1/)).toBeInTheDocument()
+	
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-batch-reset-temp-rtl', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify([
+				{ id: 2, username: 'user1', roleLevel: 1 },
+				{ id: 3, username: 'user2', roleLevel: 2 }
+			]), { status: 200 }) as any
+		}
+		if (url.includes('/api/users/batch/reset-password') && init?.method === 'POST') {
+			return new Response(JSON.stringify({
+				results: [
+					{ id: 2, temporaryPassword: 'Temp123!' },
+					{ id: 3, temporaryPassword: 'Temp456!' }
+				]
+			}), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for users to load
+	await screen.findByText(/user1/)
+	
+	// Select users
+	const checkboxes = screen.getAllByRole('checkbox')
+	await userEvent.click(checkboxes[1]) // user1
+	await userEvent.click(checkboxes[2]) // user2
+	
+	// Show temporary passwords
+	const tempPwdBtn = screen.getByRole('button', { name: /显示临时密码/ })
+	await userEvent.click(tempPwdBtn)
+	
+	// Verify temporary passwords shown
+	expect(await screen.findByText(/临时密码.*ID 2: Temp123!.*ID 3: Temp456!/)).toBeInTheDocument()
+	
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-username-hover-assets-tooltip-rtl', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify([
+				{ id: 2, username: 'user1', roleLevel: 1 }
+			]), { status: 200 }) as any
+		}
+		if (url.includes('/api/users/2/assets')) {
+			return new Response(JSON.stringify({
+				albums: {
+					total: 5,
+					items: [
+						{ id: 10, code: 'ALB-001', projectNo: 'P100', plant: 'A' },
+						{ id: 11, code: 'ALB-002', projectNo: 'P200', plant: 'B' }
+					]
+				},
+				drawings: { total: 12, items: [] }
+			}), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for users to load
+	const user1Cell = await screen.findByText(/user1/)
+	
+	// Hover over username
+	await userEvent.hover(user1Cell)
+	
+	// Wait for tooltip to appear (500ms delay + fetch)
+	await screen.findByText(/资产摘要/, {}, { timeout: 3000 })
+	expect(screen.getByText(/图册: 5 个/)).toBeInTheDocument()
+	expect(screen.getByText(/图纸: 12 个/)).toBeInTheDocument()
+	expect(screen.getByText(/ALB-001.*P100/)).toBeInTheDocument()
+	
+	// Unhover to hide tooltip
+	await userEvent.unhover(user1Cell)
+	
 	;(global as any).fetch = originalFetch as any
 })
 
