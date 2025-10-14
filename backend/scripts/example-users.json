@@ -1,0 +1,33 @@
+[
+  {
+    "username": "zhangsan",
+    "password": "password",
+    "roleLevel": 2,
+    "name": "张三"
+  },
+  {
+    "username": "lisi",
+    "password": "password",
+    "roleLevel": 1,
+    "name": "李四"
+  },
+  {
+    "username": "wangwu",
+    "password": "password",
+    "roleLevel": 3,
+    "name": "王五"
+  },
+  {
+    "username": "zhaoliu",
+    "password": "password",
+    "roleLevel": 2,
+    "name": "赵六"
+  },
+  {
+    "username": "sunqi",
+    "password": "password",
+    "roleLevel": 1,
+    "name": "孙七"
+  }
+]
+
