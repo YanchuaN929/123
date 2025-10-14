@@ -13,7 +13,8 @@ type Paged<T> = { items: T[], total: number, page: number, pageSize: number }
 
 // 在 preview(构建后由 Vite 预览 4173 提供静态) 场景下，预览服务器不支持代理。
 // 为避免 /api/* 命中 4173 导致 404，这里在生产(预览)模式且端口为 4173 时，将 API 基址指向后端 4000。
-const API_BASE = (import.meta as any).env?.DEV ? '' : ((window.location?.port === '4173') ? 'http://localhost:4000' : '')
+// 使用 __DEV__ 全局变量（由 Vite define 注入）替代 import.meta.env.DEV 以兼容 Jest
+const API_BASE = (typeof __DEV__ !== 'undefined' && __DEV__) ? '' : ((window.location?.port === '4173') ? 'http://localhost:4000' : '')
 const resolveUrl = (input: RequestInfo): RequestInfo => {
     if (typeof input === 'string' && input.startsWith('/')) return (API_BASE + input)
     return input
@@ -437,11 +438,23 @@ function MyOpinionsPage() {
         </div>
     )
 }
+type UserAsset = {
+	albums: { total: number, items: Array<{ id: number, code: string, projectNo: string, plant: string }> },
+	drawings: { total: number, items: Array<{ id: number, albumId: number, code: string, name: string, status: string }> }
+}
+
 function UserAdminPage({ user }: { user: User }) {
 	const [users, setUsers] = useState<Array<User & { isActive?: boolean }>>([])
 	const [loading, setLoading] = useState(true)
 	const [error, setError] = useState<string>('')
 	const [statusMsg, setStatusMsg] = useState<string>('')
+	const [selectedIds, setSelectedIds] = useState<number[]>([])
+	const [showAssets, setShowAssets] = useState(false)
+	const [assetsData, setAssetsData] = useState<UserAsset | null>(null)
+	const [assetsLoading, setAssetsLoading] = useState(false)
+	const [hoveredUserId, setHoveredUserId] = useState<number | null>(null)
+	const [hoverTimer, setHoverTimer] = useState<number | null>(null)
+	const [hoverAssets, setHoverAssets] = useState<UserAsset | null>(null)
 
 	async function loadUsers() {
 		setLoading(true)
@@ -459,6 +472,112 @@ function UserAdminPage({ user }: { user: User }) {
 	useEffect(() => {
 		loadUsers()
 	}, [])
+
+	function toggleSelect(id: number) {
+		setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])
+	}
+
+	function toggleSelectAll() {
+		setSelectedIds(prev => prev.length === users.length ? [] : users.map(u => u.id))
+	}
+
+	async function onBatchUpdateRole(roleLevel: number) {
+		const ids = selectedIds.length > 0 ? selectedIds : []
+		if (ids.length === 0) {
+			setStatusMsg('请先选择用户')
+			return
+		}
+		setStatusMsg('')
+		try {
+			const data = await api<{ updated: number }>('/api/users/batch/role', {
+				method: 'POST',
+				body: JSON.stringify({ ids, roleLevel })
+			})
+			setStatusMsg(`✅ 已更新 ${data.updated} 个用户角色`)
+			setSelectedIds([])
+			await loadUsers()
+		} catch (err: any) {
+			setStatusMsg(`❌ 批量更新失败: ${err.message}`)
+		}
+	}
+
+	async function onBatchDelete() {
+		const ids = selectedIds.length > 0 ? selectedIds : []
+		if (ids.length === 0) {
+			setStatusMsg('请先选择用户')
+			return
+		}
+		setStatusMsg('')
+		try {
+			const data = await api<{ deleted: number, skippedAdminIds?: number[] }>('/api/users/batch/delete', {
+				method: 'POST',
+				body: JSON.stringify({ ids })
+			})
+			let msg = `✅ 已删除 ${data.deleted} 个用户`
+			if (data.skippedAdminIds && data.skippedAdminIds.length > 0) {
+				msg += `（跳过管理员: ${data.skippedAdminIds.join(', ')}）`
+			}
+			setStatusMsg(msg)
+			setSelectedIds([])
+			await loadUsers()
+		} catch (err: any) {
+			setStatusMsg(`❌ 批量删除失败: ${err.message}`)
+		}
+	}
+
+	async function onBatchResetPassword() {
+		const ids = selectedIds.length > 0 ? selectedIds : []
+		if (ids.length === 0) {
+			setStatusMsg('请先选择用户')
+			return
+		}
+		setStatusMsg('')
+		try {
+			const data = await api<{ results: Array<{ id: number, temporaryPassword: string }> }>('/api/users/batch/reset-password', {
+				method: 'POST',
+				body: JSON.stringify({ ids })
+			})
+			const passwords = data.results.map(r => `ID ${r.id}: ${r.temporaryPassword}`).join(' | ')
+			setStatusMsg(`✅ 临时密码: ${passwords}`)
+			setSelectedIds([])
+		} catch (err: any) {
+			setStatusMsg(`❌ 批量重置失败: ${err.message}`)
+		}
+	}
+
+	async function onViewAssets(userId: number) {
+		setAssetsLoading(true)
+		setShowAssets(true)
+		setAssetsData(null)
+		try {
+			const data = await api<UserAsset>(`/api/users/${userId}/assets`)
+			setAssetsData(data)
+		} catch (err: any) {
+			setAssetsData({ albums: { total: 0, items: [] }, drawings: { total: 0, items: [] } })
+		} finally {
+			setAssetsLoading(false)
+		}
+	}
+
+	function onMouseEnterUsername(userId: number) {
+		if (hoverTimer) clearTimeout(hoverTimer)
+		const timer = window.setTimeout(async () => {
+			setHoveredUserId(userId)
+			try {
+				const data = await api<UserAsset>(`/api/users/${userId}/assets`)
+				setHoverAssets(data)
+			} catch {
+				setHoverAssets(null)
+			}
+		}, 500)
+		setHoverTimer(timer)
+	}
+
+	function onMouseLeaveUsername() {
+		if (hoverTimer) clearTimeout(hoverTimer)
+		setHoveredUserId(null)
+		setHoverAssets(null)
+	}
 
 	async function onUpdateRole(targetId: number, roleLevel: number) {
 		setStatusMsg('')
@@ -504,8 +623,18 @@ function UserAdminPage({ user }: { user: User }) {
 	}
 
 	return (
-		<div className="max-w-3xl space-y-4">
-			<h2 className="text-lg font-semibold">用户管理</h2>
+		<div className="max-w-6xl space-y-4">
+			<div className="flex items-center justify-between">
+				<h2 className="text-lg font-semibold">用户管理</h2>
+				<div className="flex gap-2">
+					<select onChange={e => onBatchUpdateRole(Number(e.target.value))} className="border rounded px-2 py-1 text-sm" defaultValue="">
+						<option value="" disabled>批量改角色</option>
+						{[1,2,3,4,5].map(l => <option key={l} value={l}>设为角色 {l}</option>)}
+					</select>
+					<button onClick={onBatchResetPassword} className="rounded bg-green-600 text-white px-3 py-1 text-sm">显示临时密码</button>
+					<button onClick={onBatchDelete} className="rounded bg-red-600 text-white px-3 py-1 text-sm">批量删除</button>
+				</div>
+			</div>
 			{loading && <div role="status">Loading...</div>}
 			{error && <div role="status" className="text-red-600">加载失败: {error}</div>}
 			{!loading && !error && users.length === 0 && <div role="status">暂无用户</div>}
@@ -513,6 +642,9 @@ function UserAdminPage({ user }: { user: User }) {
 				<table className="w-full border text-sm">
 					<thead>
 						<tr className="bg-gray-100">
+							<th className="border px-2 py-1">
+								<input type="checkbox" checked={selectedIds.length === users.length} onChange={toggleSelectAll} />
+							</th>
 							<th className="border px-2 py-1 text-left">ID</th>
 							<th className="border px-2 py-1 text-left">Username</th>
 							<th className="border px-2 py-1 text-left">Role</th>
@@ -521,9 +653,24 @@ function UserAdminPage({ user }: { user: User }) {
 					</thead>
 					<tbody>
 						{users.map(u => (
-							<tr key={u.id}>
+							<tr key={u.id} className={selectedIds.includes(u.id) ? 'bg-blue-50' : ''}>
+								<td className="border px-2 py-1">
+									<input type="checkbox" checked={selectedIds.includes(u.id)} onChange={() => toggleSelect(u.id)} />
+								</td>
 								<td className="border px-2 py-1">{u.id}</td>
-								<td className="border px-2 py-1">{u.username || u.email || '-'}</td>
+								<td className="border px-2 py-1 relative" onMouseEnter={() => onMouseEnterUsername(u.id)} onMouseLeave={onMouseLeaveUsername}>
+									{u.username || u.email || '-'}
+									{hoveredUserId === u.id && hoverAssets && (
+										<div className="absolute z-50 bg-white shadow-lg border rounded p-2 left-0 top-full mt-1 w-64 text-xs">
+											<div className="font-semibold mb-1">资产摘要</div>
+											<div>图册: {hoverAssets.albums.total} 个</div>
+											<div>图纸: {hoverAssets.drawings.total} 个</div>
+											{hoverAssets.albums.items.slice(0, 3).map(a => (
+												<div key={a.id} className="text-gray-600 truncate">{a.code} - {a.projectNo}</div>
+											))}
+										</div>
+									)}
+								</td>
 								<td className="border px-2 py-1">
 									<select aria-label={`role-${u.id}`} defaultValue={u.roleLevel} onChange={e => onUpdateRole(u.id, Number(e.target.value))} className="border rounded px-1 py-0.5">
 										{[1,2,3,4,5].map(l => (
@@ -532,15 +679,63 @@ function UserAdminPage({ user }: { user: User }) {
 									</select>
 								</td>
 								<td className="border px-2 py-1">
-									<button className="mr-2 rounded bg-blue-600 text-white px-2 py-1" onClick={() => onResetPassword(u.id)}>重置密码</button>
-									<button disabled={u.roleLevel === 5} className="rounded bg-red-600 text-white px-2 py-1 disabled:opacity-50" onClick={() => onDeleteUser(u.id, u.roleLevel)}>删除</button>
+									<button className="mr-1 rounded bg-purple-600 text-white px-2 py-1 text-xs" onClick={() => onViewAssets(u.id)}>查看资产</button>
+									<button className="mr-1 rounded bg-blue-600 text-white px-2 py-1 text-xs" onClick={() => onResetPassword(u.id)}>重置密码</button>
+									<button disabled={u.roleLevel === 5} className="rounded bg-red-600 text-white px-2 py-1 text-xs disabled:opacity-50" onClick={() => onDeleteUser(u.id, u.roleLevel)}>删除</button>
 								</td>
 							</tr>
 						))}
 					</tbody>
 				</table>
 			)}
-			{statusMsg && <div role="status" className="text-sm text-gray-800">{statusMsg}</div>}
+			{statusMsg && <div role="status" className="text-sm text-gray-800 p-2 bg-yellow-50 border border-yellow-200 rounded">{statusMsg}</div>}
+
+			<Transition.Root show={showAssets} as={Fragment}>
+				<Dialog as="div" className="relative z-10" onClose={setShowAssets}>
+					<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+						<div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+					</Transition.Child>
+					<div className="fixed inset-0 z-10 overflow-y-auto">
+						<div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+							<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enterTo="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leaveFrom="opacity-100 translate-y-0 sm:scale-100" leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+								<Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+									<Dialog.Title as="h3" className="text-base font-semibold leading-6 text-gray-900 mb-4">用户资产详情</Dialog.Title>
+									{assetsLoading && <div className="text-sm">Loading...</div>}
+									{!assetsLoading && assetsData && (
+										<div className="space-y-4">
+											<div>
+												<h4 className="font-medium text-sm mb-2">图册（共 {assetsData.albums.total} 个）</h4>
+												{assetsData.albums.items.length === 0 && <div className="text-xs text-gray-500">暂无图册</div>}
+												<div className="space-y-1">
+													{assetsData.albums.items.map(a => (
+														<div key={a.id} className="text-xs border-b pb-1">
+															<span className="font-mono">{a.code}</span> - {a.projectNo} ({a.plant})
+														</div>
+													))}
+												</div>
+											</div>
+											<div>
+												<h4 className="font-medium text-sm mb-2">图纸（共 {assetsData.drawings.total} 个）</h4>
+												{assetsData.drawings.items.length === 0 && <div className="text-xs text-gray-500">暂无图纸</div>}
+												<div className="space-y-1">
+													{assetsData.drawings.items.map(d => (
+														<div key={d.id} className="text-xs border-b pb-1">
+															<span className="font-mono">{d.code}</span> - {d.name} [{d.status}]
+														</div>
+													))}
+												</div>
+											</div>
+										</div>
+									)}
+									<div className="mt-5 sm:mt-6">
+										<button className="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700" onClick={() => setShowAssets(false)}>关闭</button>
+									</div>
+								</Dialog.Panel>
+							</Transition.Child>
+						</div>
+					</div>
+				</Dialog>
+			</Transition.Root>
 		</div>
 	)
 }

@@ -9,5 +9,8 @@ try {
   }
 } catch {}
 
+// Mock __DEV__ for tests
+;(global as any).__DEV__ = false
+
 
 
