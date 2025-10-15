@@ -180,7 +180,7 @@ usersRouter.post('/batch/assets', requireAuth, requireRole(5), async (req, res) 
 
 // POST /api/users/batch - 批量创建用户
 usersRouter.post('/batch', requireAuth, requireRole(5), async (req, res) => {
-	const { items } = req.body as { items: Array<{ username: string, roleLevel: number, name?: string }> }
+	const { items } = req.body as { items: Array<{ username: string, roleLevel: number, name?: string, password?: string }> }
 	
 	// 验证基础格式
 	if (!Array.isArray(items) || items.length === 0) {
@@ -217,7 +217,6 @@ usersRouter.post('/batch', requireAuth, requireRole(5), async (req, res) => {
 	// 逐条创建
 	const results: Array<{ username: string, ok: boolean, id?: number, initialPassword?: string, error?: { code: string, details: any } }> = []
 	let created = 0
-	const defaultPasswordHash = await bcrypt.hash('password', 10)
 	
 	for (const item of uniqueItems) {
 		try {
@@ -232,11 +231,15 @@ usersRouter.post('/batch', requireAuth, requireRole(5), async (req, res) => {
 				continue
 			}
 			
+			// 确定实际使用的密码（每条可以不同；缺省/空白→'password'）
+			const actualPassword = (item.password && item.password.trim()) ? item.password.trim() : 'password'
+			const passwordHash = await bcrypt.hash(actualPassword, 10)
+			
 			// 创建用户
 			const user = await (prisma as any).user.create({
 				data: {
 					username: item.username,
-					passwordHash: defaultPasswordHash,
+					passwordHash,
 					name: item.name || null,
 					roleLevel: item.roleLevel,
 					isActive: true
@@ -258,7 +261,7 @@ usersRouter.post('/batch', requireAuth, requireRole(5), async (req, res) => {
 				username: item.username,
 				ok: true,
 				id: user.id,
-				initialPassword: 'password'
+				initialPassword: actualPassword
 			})
 			created++
 		} catch (e: any) {
@@ -277,7 +280,7 @@ usersRouter.post('/batch', requireAuth, requireRole(5), async (req, res) => {
 
 // POST /api/users - 创建单个用户
 usersRouter.post('/', requireAuth, requireRole(5), async (req, res) => {
-	const { username, roleLevel, name } = req.body as { username: string, roleLevel: number, name?: string }
+	const { username, roleLevel, name, password } = req.body as { username: string, roleLevel: number, name?: string, password?: string }
 	
 	// 验证
 	if (!username || typeof username !== 'string') {
@@ -287,6 +290,9 @@ usersRouter.post('/', requireAuth, requireRole(5), async (req, res) => {
 		return sendError(res, 400, 'roleLevel must be 1..5', 'VALIDATION_ERROR', { fields: ['roleLevel'] })
 	}
 	
+	// 确定实际使用的密码（缺省/空白→'password'）
+	const actualPassword = (password && password.trim()) ? password.trim() : 'password'
+	
 	try {
 		// 检查username是否已存在
 		const existing = await prisma.user.findUnique({ where: { username } })
@@ -295,11 +301,11 @@ usersRouter.post('/', requireAuth, requireRole(5), async (req, res) => {
 		}
 		
 		// 创建用户
-		const defaultPasswordHash = await bcrypt.hash('password', 10)
+		const passwordHash = await bcrypt.hash(actualPassword, 10)
 		const user = await (prisma as any).user.create({
 			data: {
 				username,
-				passwordHash: defaultPasswordHash,
+				passwordHash,
 				name: name || null,
 				roleLevel,
 				isActive: true
@@ -322,7 +328,7 @@ usersRouter.post('/', requireAuth, requireRole(5), async (req, res) => {
 			username: user.username,
 			roleLevel: user.roleLevel,
 			name: user.name,
-			initialPassword: 'password'
+			initialPassword: actualPassword
 		})
 	} catch (e) {
 		return sendError(res, 500, 'Failed to create user', 'INTERNAL_ERROR')

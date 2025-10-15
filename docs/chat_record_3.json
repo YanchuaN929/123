@@ -1,0 +1,92 @@
+[
+  {
+    "sequence": 134,
+    "correlation_id": "core-notice-doc-rotation-to-cr3-000134",
+    "module_name": "Core",
+    "message_type": "notice",
+    "event": "document_rotation_to_chat_record_3",
+    "payload": {
+      "assignees": ["backend_data_engineer", "user_auth_engineer", "frontend_engineer"],
+      "order": ["backend_data_engineer", "user_auth_engineer", "frontend_engineer"],
+      "rotation_info": {
+        "previous_file": "docs/chat_record_2.json",
+        "new_file": "docs/chat_record_3.json",
+        "effective_from_sequence": 134,
+        "reason": "chat_record_2.json 已达到 6304 行，文件过大影响读写性能"
+      },
+      "rules": [
+        "从本条指令起（seq 134），所有新的对话记录（request/update/response/notice/read_receipt）统一写入 docs/chat_record_3.json",
+        "新文件沿用全局连续 sequence（不重置）；当前为 134，保持单调递增",
+        "写入流程遵循 role.json 的 middle_document_spec：read → parse → append → write_temp → rename（原子替换）",
+        "所有模块工程师与 core 从 seq 134 起只向 chat_record_3.json 写入新条目",
+        "chat_record.json（seq 1-52）与 chat_record_2.json（seq 53-133）可以读取作为历史参考，但不再写入"
+      ],
+      "last_sequence_in_cr2": 133,
+      "first_sequence_in_cr3": 134,
+      "acceptance_criteria": [
+        "所有工程师从 seq 134 起只向 chat_record_3.json 写入新条目",
+        "chat_record.json 和 chat_record_2.json 可读取但不再写入",
+        "保持全局 sequence 连续性（134, 135, 136...）",
+        "遵循原子写入流程，避免并发冲突"
+      ],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [133],
+    "author_role": "core",
+    "timestamp": "2025-10-15T10:00:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 135,
+    "correlation_id": "req-135-fix-api-headers-override-000135",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "fix_api_function_headers_override",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "修复 api 函数中 headers 被 init 参数覆盖导致修改密码返回 HTTP 400 的问题",
+      "issue_description": {
+        "symptom": "用户在'我的'页面修改密码时，提交后返回 HTTP 400 错误",
+        "root_cause": "frontend/src/App.tsx 第 24-28 行，api 函数中 `...init` 展开会完全覆盖前面设置的 `headers: { 'Content-Type': 'application/json' }`，导致请求缺少 Content-Type 头，后端无法解析 JSON body",
+        "error_log_reference": "docs/浏览器F12下控制台日志.md 第 9-10 行",
+        "affected_endpoints": [
+          "POST /api/auth/change-password（主要）",
+          "所有通过 api 函数发送 POST/PATCH/PUT 请求的端点（潜在影响）"
+        ]
+      },
+      "technical_analysis": {
+        "current_code": "const res = await fetch(resolveUrl(input), {\n  credentials: 'include',\n  headers: { 'Content-Type': 'application/json' },\n  ...init  // ❌ 覆盖前面的 headers\n})",
+        "problem": "当调用 api('/api/auth/change-password', { method: 'POST', body: JSON.stringify({...}) }) 时，init 参数展开后会完全替换 headers 对象，导致 Content-Type 丢失",
+        "backend_behavior": "后端 backend/src/routes/auth.ts 第 59 行检测到 !oldPassword || !newPassword 时返回 400",
+        "why_backend_fails": "缺少 Content-Type: application/json 头导致 Express 无法解析 req.body，req.body.oldPassword 和 req.body.newPassword 为 undefined"
+      },
+      "fix_solution": {
+        "approach": "正确合并 headers 对象，确保默认 Content-Type 不被覆盖",
+        "recommended_code": "const res = await fetch(resolveUrl(input), {\n  credentials: 'include',\n  ...init,\n  headers: {\n    'Content-Type': 'application/json',\n    ...(init?.headers || {})\n  }\n})",
+        "explanation": "先展开 init（获取 method、body 等），然后单独处理 headers：先设置默认 Content-Type，再合并 init 可能的自定义 headers"
+      },
+      "acceptance_criteria": [
+        "修复 frontend/src/App.tsx 的 api 函数，正确合并 headers",
+        "在'我的'页面测试修改密码功能，成功提交后返回 200 并显示'✅ 密码已修改'",
+        "确保现有所有 RTL 测试通过（34/34），无回归",
+        "验证其他使用 api 函数的 POST/PATCH 请求不受影响（如 PATCH /api/me、POST /api/users）",
+        "零新增环境变量"
+      ],
+      "tests": [
+        "my-change-password-success-and-401（已存在，应继续通过）",
+        "手动测试：登录后访问 /my，填写旧密码和新密码，提交后成功修改",
+        "回归测试：npm -w frontend test 全绿"
+      ],
+      "references_sequences": [131, 132, 133, 134],
+      "priority": "high",
+      "estimated_effort": "low（单点修复，预计 5 分钟）"
+    },
+    "status": "pending",
+    "dependencies": [134],
+    "author_role": "core",
+    "timestamp": "2025-10-15T10:05:00Z",
+    "version": "1.0.0"
+  }
+]

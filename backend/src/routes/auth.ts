@@ -52,4 +52,46 @@ authRouter.get('/me', requireAuth, async (req, res) => {
 	return res.json(user)
 })
 
+// POST /api/auth/change-password - 修改当前用户密码
+authRouter.post('/change-password', requireAuth, async (req, res) => {
+	const { oldPassword, newPassword } = req.body as { oldPassword: string, newPassword: string }
+	
+	if (!oldPassword || !newPassword) {
+		return res.status(400).json({ error: 'oldPassword and newPassword are required', code: 'VALIDATION_ERROR' })
+	}
+	
+	try {
+		// 获取当前用户
+		const user = await prisma.user.findUnique({ where: { id: req.user!.userId } })
+		if (!user) {
+			return res.status(404).json({ error: 'User not found' })
+		}
+		
+		// 验证旧密码
+		const ok = await bcrypt.compare(oldPassword, user.passwordHash)
+		if (!ok) {
+			return res.status(401).json({ error: 'wrong_old_password', code: 'UNAUTHORIZED' })
+		}
+		
+		// 验证新密码复杂度（允许'password'作为特例）
+		if (newPassword !== 'password') {
+			const check = validatePasswordComplexity(newPassword)
+			if (!check.ok) {
+				return res.status(400).json({ error: 'weak_password', code: 'VALIDATION_ERROR', details: { reasons: check.reasons } })
+			}
+		}
+		
+		// 更新密码
+		const newPasswordHash = await bcrypt.hash(newPassword, 10)
+		await prisma.user.update({
+			where: { id: req.user!.userId },
+			data: { passwordHash: newPasswordHash }
+		})
+		
+		return res.json({ ok: true })
+	} catch (e) {
+		return res.status(500).json({ error: 'Internal server error', code: 'INTERNAL_ERROR' })
+	}
+})
+
 

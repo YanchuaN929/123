@@ -1,6 +1,42 @@
-# 管理员功能说明
+# 用户管理功能说明
 
-## 用户管理页面（/admin）
+本文档描述用户管理相关的所有功能，包括自助管理和管理员功能。
+
+## 零、我的（/my）- 所有用户可用
+
+所有用户登录后可访问导航栏的"我的"链接，进行个人信息的自助管理。
+
+### 1. 修改姓名
+- **表单位置**：我的页面上半部分
+- **字段**：姓名（text输入框）
+- **操作**：
+  1. 输入新的姓名
+  2. 点击"更新姓名"按钮
+- **成功提示**：`✅ 姓名已更新`
+- **失败提示**：`❌ 更新失败: [错误信息]`
+- **API**：`PATCH /api/me`，Body: `{ "name": "新姓名" }`
+- **特点**：更新后本地状态同步，无需刷新页面
+
+### 2. 修改密码
+- **表单位置**：我的页面下半部分
+- **字段**：
+  - 旧密码（password输入框，必填）
+  - 新密码（password输入框，必填）
+- **操作**：
+  1. 输入当前密码
+  2. 输入新密码
+  3. 点击"修改密码"按钮
+- **成功提示**：`✅ 密码已修改`，表单自动清空
+- **失败提示**：
+  - `❌ 旧密码错误`（401错误）
+  - `❌ 请填写完整`（未填写完整）
+  - `❌ 修改失败: [错误信息]`（其他错误）
+- **API**：`POST /api/auth/change-password`，Body: `{ "oldPassword": "xxx", "newPassword": "xxx" }`
+- **密码要求**：新密码可以设置为 `password`（与默认密码策略一致）
+
+---
+
+## 用户管理页面（/admin）- 管理员专用
 
 管理员登录后可访问 `/admin` 路径，进行用户账户的管理操作。
 
@@ -43,9 +79,9 @@
 - **用户名重复**：提示"Username already exists"
 - **其他错误**：显示后端返回的错误消息
 
-#### 3. 批量导入用户（Excel）
-- 点击页面右上角的"批量导入"按钮（靛蓝色）
-- 弹出批量导入对话框
+#### 3. 批量添加用户（Excel）
+- 点击页面右上角的"批量添加"按钮（靛蓝色）
+- 弹出批量添加对话框
 
 ##### Excel 文件格式
 - **支持格式**：.xlsx 或 .xls
@@ -54,6 +90,7 @@
   - B列：username（必填）
   - C列：roleLevel（必填，1-5）
   - D列：name（可选）
+  - E列：password（可选，为空或缺失时默认为 `password`）
 - **最大行数**：1000 行（不含表头）
 - **文件大小建议**：≤ 1MB
 
@@ -62,7 +99,10 @@
 2. **自动解析**：前端使用 SheetJS 解析 Excel 文件（不上传原始文件至后端）
 3. **预览与校验**：
    - 显示解析出的所有数据（最多1000行）
-   - 每行显示：username、roleLevel、name、状态、操作
+   - 每行显示：username、roleLevel、name、**password**、状态、操作
+   - **Password 处理**：
+     - E列为空或缺失时，自动显示为 `password`
+     - 可在预览表格中查看每行用户的密码
    - **校验规则**：
      - username 不能为空，否则标红
      - roleLevel 必须是 1-5，否则标红
@@ -71,10 +111,11 @@
 4. **提交导入**：
    - 点击"提交"按钮（仅有效数据会提交）
    - 有错误的行不会提交
+   - 每行的 password 字段会提交至后端
 5. **结果展示**：
    - 显示成功创建的数量
    - 逐条列出每个用户的结果：
-     - ✓ 成功：显示 ID 和初始密码
+     - ✓ 成功：显示 ID 和初始密码（实际生效的密码）
      - ✗ 失败：显示错误原因（如用户名已存在）
      - ⊘ 跳过：显示跳过原因（如批次内重复）
 6. **失败处理**：
@@ -183,12 +224,14 @@
 
 | 功能 | 方法 | 端点 | 说明 |
 |------|------|------|------|
+| **更新我的姓名（新）** | PATCH | `/api/me` | Body: `{ name? }` → 返回：`{ id, username, name, roleLevel }` |
+| **修改我的密码（新）** | POST | `/api/auth/change-password` | Body: `{ oldPassword, newPassword }` → 返回：`{ ok: true }` |
 | 获取用户列表（分页） | GET | `/api/users?page=1&pageSize=20` | 返回：`{ items, total, page, pageSize }` 或 数组（兼容旧版） |
-| **添加单个用户（新）** | POST | `/api/users` | Body: `{ username, roleLevel, name? }` → 返回：`{ id, username, roleLevel, name, initialPassword }` |
-| **批量添加用户（新）** | POST | `/api/users/batch` | Body: `{ items: [{ username, roleLevel, name? }] }` → 返回：`{ created, results: [{ username, ok, id?, initialPassword?, error? }], skipped }` |
+| **添加单个用户** | POST | `/api/users` | Body: `{ username, roleLevel, name?, password? }` → 返回：`{ id, username, roleLevel, name, initialPassword }` |
+| **批量添加用户** | POST | `/api/users/batch` | Body: `{ items: [{ username, roleLevel, name?, password? }] }` → 返回：`{ created, results: [{ username, ok, id?, initialPassword?, error? }], skipped }` |
 | 批量更新角色 | POST | `/api/users/batch/role` | Body: `{ ids, roleLevel }` |
 | 批量删除用户 | POST | `/api/users/batch/delete` | Body: `{ ids }` |
-| 批量重置密码 | POST | `/api/users/batch/reset-password` | Body: `{ ids }` → 返回：`{ results: [{ id, temporaryPassword }] }` |
+| 批量重置密码 | POST | `/api/users/batch/reset-password` | Body: `{ ids }` → 返回：`{ results: [{ id, newPassword }] }` |
 | 获取用户资产 | GET | `/api/users/:id/assets` | - |
 | 批量获取用户资产 | POST | `/api/users/batch/assets` | Body: `{ ids }` |
 

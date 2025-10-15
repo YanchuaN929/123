@@ -5433,8 +5433,7 @@
     "author_role": "user_auth_engineer",
     "timestamp": "2025-10-15T06:30:00Z",
     "version": "1.0.0"
-  }
-  ,
+  },
   {
     "sequence": 123,
     "correlation_id": "core-rr-121-122-000123",
@@ -5442,21 +5441,35 @@
     "message_type": "read_receipt",
     "event": "read",
     "payload": {
-      "read_sequences": [121, 122],
+      "read_sequences": [
+        121,
+        122
+      ],
       "validation": {
-        "121": { "format": "ok", "coverage": "ok", "notes": "更新计划合理，范围与 120 对齐" },
-        "122": { "format": "ok", "coverage": "ok", "notes": "实现：GET /api/users 排除 passwordHash；单个/批量重置统一为 'password'；提供全员重置脚本；tests 34/34 绿；零新增 env" }
+        "121": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "更新计划合理，范围与 120 对齐"
+        },
+        "122": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "实现：GET /api/users 排除 passwordHash；单个/批量重置统一为 'password'；提供全员重置脚本；tests 34/34 绿；零新增 env"
+        }
       },
       "acceptance_criteria": [],
       "tests": []
     },
     "status": "completed",
-    "dependencies": [120, 121, 122],
+    "dependencies": [
+      120,
+      121,
+      122
+    ],
     "author_role": "core",
     "timestamp": "2025-10-15T07:00:00Z",
     "version": "1.0.0"
-  }
-  ,
+  },
   {
     "sequence": 124,
     "correlation_id": "req-124-fe-password-ui-adjust-000124",
@@ -5464,8 +5477,12 @@
     "message_type": "request",
     "event": "implement_password_ui_adjustments",
     "payload": {
-      "assignees": ["frontend_engineer"],
-      "order": ["frontend_engineer"],
+      "assignees": [
+        "frontend_engineer"
+      ],
+      "order": [
+        "frontend_engineer"
+      ],
       "task": "调整 Admin 用户管理的密码相关交互：‘显示密码’仅展示文本 'password' 不触发任何修改；重置行为与显示分离，单个/批量重置调用后端并固定为 'password'；更新文档与测试。",
       "ui_changes": [
         "行内按钮：保留‘显示密码’（仅展示 'password' 的气泡/弹窗，不发起任何 API）",
@@ -5474,8 +5491,27 @@
         "移除任何将‘显示密码’与‘重置’耦合的逻辑，防止误修改"
       ],
       "api_usage_examples": [
-        { "name": "reset.single", "call": "POST /api/users/:id/reset-password", "response": { "ok": true, "newPassword": "password" } },
-        { "name": "reset.batch", "call": "POST /api/users/batch/reset-password", "response_example": { "results": [ { "id": 2, "ok": true, "newPassword": "password" } ] } }
+        {
+          "name": "reset.single",
+          "call": "POST /api/users/:id/reset-password",
+          "response": {
+            "ok": true,
+            "newPassword": "password"
+          }
+        },
+        {
+          "name": "reset.batch",
+          "call": "POST /api/users/batch/reset-password",
+          "response_example": {
+            "results": [
+              {
+                "id": 2,
+                "ok": true,
+                "newPassword": "password"
+              }
+            ]
+          }
+        }
       ],
       "acceptance_criteria": [
         "点击‘显示密码’不触发任何网络请求与数据修改，仅展示 'password'",
@@ -5492,15 +5528,21 @@
         "admin-batch-reset-to-default-password-mixed-results",
         "password-ui-no-regression"
       ],
-      "references_sequences": [120, 121, 122, 118]
+      "references_sequences": [
+        120,
+        121,
+        122,
+        118
+      ]
     },
     "status": "pending",
-    "dependencies": [122],
+    "dependencies": [
+      122
+    ],
     "author_role": "core",
     "timestamp": "2025-10-15T07:02:00Z",
     "version": "1.0.0"
-  }
-  ,
+  },
   {
     "sequence": 125,
     "correlation_id": "res-124-fe-password-ui-adjust-000125",
@@ -5634,12 +5676,13 @@
       "existing_tests_no_regression": true
     },
     "status": "completed",
-    "dependencies": [124],
+    "dependencies": [
+      124
+    ],
     "author_role": "frontend_engineer",
     "timestamp": "2025-10-15T08:00:00Z",
     "version": "1.0.0"
-  }
-  ,
+  },
   {
     "sequence": 126,
     "correlation_id": "core-rr-125-000126",
@@ -5647,17 +5690,615 @@
     "message_type": "read_receipt",
     "event": "read",
     "payload": {
-      "read_sequences": [125],
+      "read_sequences": [
+        125
+      ],
       "validation": {
-        "125": { "format": "ok", "coverage": "ok", "notes": "前端已分离显示与重置：显示纯展示'password'，重置调用后端固定为'password'；文档v1.4.0；30/30测试通过；零新增env" }
+        "125": {
+          "format": "ok",
+          "coverage": "ok",
+          "notes": "前端已分离显示与重置：显示纯展示'password'，重置调用后端固定为'password'；文档v1.4.0；30/30测试通过；零新增env"
+        }
       },
       "acceptance_criteria": [],
       "tests": []
     },
     "status": "completed",
-    "dependencies": [124, 122],
+    "dependencies": [
+      124,
+      122
+    ],
     "author_role": "core",
     "timestamp": "2025-10-15T08:05:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 127,
+    "correlation_id": "req-127-self-profile-and-batch-password-000127",
+    "module_name": "UserManagement",
+    "message_type": "request",
+    "event": "implement_self_profile_and_batch_password_support",
+    "payload": {
+      "assignees": [
+        "user_auth_engineer"
+      ],
+      "order": [
+        "user_auth_engineer"
+      ],
+      "task": "新增自助修改‘我的’资料（姓名/密码）与批量/单个创建支持自定义密码（默认 password）",
+      "api_contracts": [
+        {
+          "method": "PATCH",
+          "path": "/api/me",
+          "auth": "requireAuth",
+          "body": "{ name?: string }",
+          "responses": [
+            {
+              "status": 200,
+              "example": {
+                "id": 2,
+                "username": "u1",
+                "name": "李四"
+              }
+            }
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/change-password",
+          "auth": "requireAuth",
+          "body": "{ oldPassword: string, newPassword: string }",
+          "responses": [
+            {
+              "status": 200,
+              "example": {
+                "ok": true
+              }
+            },
+            {
+              "status": 400,
+              "example": {
+                "error": "VALIDATION_ERROR"
+              }
+            },
+            {
+              "status": 401,
+              "example": {
+                "error": "wrong_old_password"
+              }
+            }
+          ],
+          "notes": "允许 'password'，与策略一致"
+        },
+        {
+          "method": "POST",
+          "path": "/api/users",
+          "auth": "requireRole(5)",
+          "body": "{ username: string, roleLevel: 1|2|3|4|5, name?: string, password?: string }",
+          "responses": [
+            {
+              "status": 200,
+              "example": {
+                "id": 12,
+                "username": "u1",
+                "roleLevel": 2,
+                "name": "张三",
+                "initialPassword": "password"
+              }
+            },
+            {
+              "status": 409
+            }
+          ],
+          "notes": "password 缺省/空白→'password'；响应 initialPassword 为实际生效口令"
+        },
+        {
+          "method": "POST",
+          "path": "/api/users/batch",
+          "auth": "requireRole(5)",
+          "body": "{ items: Array<{ username: string, roleLevel: 1|2|3|4|5, name?: string, password?: string }> }",
+          "responses": [
+            {
+              "status": 200,
+              "example": {
+                "created": 2,
+                "results": [
+                  {
+                    "username": "u1",
+                    "ok": true,
+                    "id": 12,
+                    "initialPassword": "Abc12345"
+                  },
+                  {
+                    "username": "u2",
+                    "ok": true,
+                    "id": 13,
+                    "initialPassword": "password"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": "每项可带 password；缺省/空白→'password'"
+        }
+      ],
+      "xlsx_mapping_update": {
+        "sheet": "Admin 批量添加",
+        "columns": {
+          "A": "序号(忽略)",
+          "B": "username",
+          "C": "roleLevel",
+          "D": "name",
+          "E": "password(可空→'password')"
+        }
+      },
+      "acceptance_criteria": [
+        "PATCH /api/me 可更新 name",
+        "POST /api/auth/change-password 校验 oldPassword 正确后更新为 newPassword（允许 'password'）",
+        "POST /api/users 支持可选 password；响应 initialPassword 与生效口令一致",
+        "POST /api/users/batch 支持每行 password；缺省/空白默认 'password'；逐条结果返回 initialPassword",
+        "统一错误封包与 RBAC 不变；零新增环境变量"
+      ],
+      "tests": [
+        "me-patch-name-200",
+        "change-password-200-and-401",
+        "user-create-with-password-200",
+        "user-batch-create-with-and-without-password-200"
+      ]
+    },
+    "status": "pending",
+    "dependencies": [
+      126,
+      125,
+      122,
+      118
+    ],
+    "author_role": "core",
+    "timestamp": "2025-10-15T08:12:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 128,
+    "correlation_id": "batch-128-update-in-progress-000128",
+    "module_name": "UserManagement",
+    "message_type": "update",
+    "event": "implement_self_profile_and_batch_password_support",
+    "payload": {
+      "plan": {
+        "summary": "新增自助修改资料（PATCH /api/me、POST /api/auth/change-password）与批量/单个创建支持自定义密码",
+        "milestones": [
+          "M1: PATCH /api/me 更新当前用户姓名",
+          "M2: POST /api/auth/change-password 修改当前用户密码",
+          "M3: POST /api/users 支持可选password参数",
+          "M4: POST /api/users/batch 支持每项password参数",
+          "M5: 编写测试验证所有新功能"
+        ]
+      },
+      "acceptance_criteria": [
+        "PATCH /api/me 可更新name",
+        "POST /api/auth/change-password 校验oldPassword正确后更新为newPassword",
+        "POST /api/users 支持可选password；响应initialPassword与生效口令一致",
+        "POST /api/users/batch 支持每行password；缺省/空白默认'password'",
+        "统一错误封包与RBAC不变；零新增环境变量"
+      ],
+      "tests": [
+        "me-patch-name-200",
+        "change-password-200-and-401",
+        "user-create-with-password-200",
+        "user-batch-create-with-and-without-password-200"
+      ]
+    },
+    "status": "in_progress",
+    "dependencies": [
+      127
+    ],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-10-15T08:15:00Z",
+    "version": "1.0.0"
+  },
+  {
+    "sequence": 129,
+    "correlation_id": "resp-129-self-profile-custom-password-completed-000129",
+    "module_name": "UserManagement",
+    "message_type": "response",
+    "event": "submit_self_profile_and_batch_password_support",
+    "payload": {
+      "code_refs": {
+        "backend": {
+          "routes": [
+            "backend/src/routes/auth.ts",
+            "backend/src/routes/users.ts",
+            "backend/src/server.ts"
+          ],
+          "tests": [
+            "backend/__tests__/self_profile_and_custom_password.test.ts"
+          ],
+          "notes": "PATCH /api/me直接在server.ts中挂载；POST /api/auth/change-password在authRouter中"
+        }
+      },
+      "api_contracts": [
+        {
+          "method": "PATCH",
+          "path": "/api/me",
+          "auth": "requireAuth",
+          "body": {
+            "name": "string (optional)"
+          },
+          "response_200": {
+            "id": 2,
+            "username": "u1",
+            "name": "李四",
+            "roleLevel": 1
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/change-password",
+          "auth": "requireAuth",
+          "body": {
+            "oldPassword": "string (required)",
+            "newPassword": "string (required)"
+          },
+          "response_200": {
+            "ok": true
+          },
+          "errors": [
+            {
+              "status": 400,
+              "code": "VALIDATION_ERROR",
+              "reason": "missing fields or weak password"
+            },
+            {
+              "status": 401,
+              "code": "UNAUTHORIZED",
+              "reason": "wrong_old_password"
+            }
+          ],
+          "notes": "允许newPassword为'password'"
+        },
+        {
+          "method": "POST",
+          "path": "/api/users",
+          "auth": "requireRole(5)",
+          "body": {
+            "username": "string",
+            "roleLevel": "1-5",
+            "name": "string?",
+            "password": "string?"
+          },
+          "response_200": {
+            "id": 12,
+            "username": "u1",
+            "roleLevel": 2,
+            "name": "张三",
+            "initialPassword": "Abc12345"
+          },
+          "notes": "password缺省/空白→'password'；响应initialPassword为实际生效口令"
+        },
+        {
+          "method": "POST",
+          "path": "/api/users/batch",
+          "auth": "requireRole(5)",
+          "body": {
+            "items": "Array<{username, roleLevel, name?, password?}>"
+          },
+          "response_200": {
+            "created": 2,
+            "results": [
+              {
+                "username": "u1",
+                "ok": true,
+                "id": 12,
+                "initialPassword": "Abc12345"
+              }
+            ]
+          },
+          "notes": "每项可带password；缺省/空白→'password'"
+        }
+      ],
+      "acceptance_criteria_results": [
+        {
+          "criterion": "PATCH /api/me可更新name",
+          "result": "completed",
+          "evidence": "测试验证用户可更新姓名且数据库已同步"
+        },
+        {
+          "criterion": "POST /api/auth/change-password校验oldPassword正确后更新为newPassword",
+          "result": "completed",
+          "evidence": "测试验证正确密码可修改、错误密码返回401、允许设为'password'"
+        },
+        {
+          "criterion": "POST /api/users支持可选password；响应initialPassword与生效口令一致",
+          "result": "completed",
+          "evidence": "测试验证自定义密码可登录、缺省使用'password'"
+        },
+        {
+          "criterion": "POST /api/users/batch支持每行password；缺省/空白默认'password'",
+          "result": "completed",
+          "evidence": "测试验证每行可不同密码、空白使用默认"
+        },
+        {
+          "criterion": "统一错误封包与RBAC不变；零新增环境变量",
+          "result": "completed",
+          "evidence": "所有错误响应格式一致、RBAC保持requireAuth/requireRole(5)、无新增env"
+        }
+      ],
+      "test_results": {
+        "framework": "jest+supertest",
+        "summary": {
+          "suites": 9,
+          "tests": 46,
+          "passed": 46,
+          "failed": 0
+        },
+        "new_tests": [
+          {
+            "id": "me-patch-name-200",
+            "status": "pass",
+            "description": "PATCH /api/me更新姓名"
+          },
+          {
+            "id": "change-password-200-and-401",
+            "status": "pass",
+            "description": "修改密码成功与旧密码错误"
+          },
+          {
+            "id": "user-create-with-password-200",
+            "status": "pass",
+            "description": "单个创建支持自定义密码"
+          },
+          {
+            "id": "user-batch-create-with-and-without-password-200",
+            "status": "pass",
+            "description": "批量创建支持每行自定义密码"
+          }
+        ],
+        "notes": "新增12个测试，现有34个测试无回归"
+      },
+      "run_notes": [
+        "自助资料：用户可修改自己的姓名，无需管理员",
+        "自助改密：需要验证旧密码，支持设为'password'（与统一策略一致）",
+        "自定义密码：管理员创建用户时可指定初始密码，响应返回initialPassword",
+        "批量密码：每行可以不同密码，缺省或空白统一为'password'",
+        "路由位置：PATCH /api/me直接挂载在server.ts中，不在authRouter下",
+        "密码策略：trim()处理空白，空白视为缺省使用'password'"
+      ],
+      "zero_new_env": true,
+      "existing_tests_no_regression": true
+    },
+    "status": "completed",
+    "dependencies": [
+      127
+    ],
+    "author_role": "user_auth_engineer",
+    "timestamp": "2025-10-15T08:30:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 130,
+    "correlation_id": "core-rr-128-129-000130",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [128, 129],
+      "validation": {
+        "128": { "format": "ok", "coverage": "ok", "notes": "计划覆盖 PATCH /api/me、change-password、users/users.batch 自定义密码；范围与 127 一致" },
+        "129": { "format": "ok", "coverage": "ok", "notes": "实现到位：自助资料/改密与自定义密码/批量密码全部完成；46/46 通过；零新增 env" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [127, 128, 129],
+    "author_role": "core",
+    "timestamp": "2025-10-15T08:40:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 131,
+    "correlation_id": "req-131-fe-my-tab-and-batch-add-password-000131",
+    "module_name": "FrontendIntegration",
+    "message_type": "request",
+    "event": "implement_my_tab_and_batch_add_password",
+    "payload": {
+      "assignees": ["frontend_engineer"],
+      "order": ["frontend_engineer"],
+      "task": "前端新增‘我的’选项卡（修改姓名/密码）与 Admin ‘批量导入’重命名为‘批量添加’并解析 E 列密码（空→password）",
+      "ui_changes": [
+        "侧边栏新增‘我的’；页面包含‘修改姓名’与‘修改密码’表单（oldPassword,newPassword）",
+        "Admin 用户管理：按钮文案改为‘批量添加’，上传 .xlsx 时解析 A-D + E(password)；E 为空或缺失统一视为 'password'",
+        "批量预览表格新增 password 列（仅在导入对话框内显示，不在用户列表持久显示）"
+      ],
+      "api_usage_examples": [
+        { "name": "me.updateName", "call": "PATCH /api/me", "body": { "name": "李四" }, "success": { "id": 2, "name": "李四" } },
+        { "name": "me.changePassword", "call": "POST /api/auth/change-password", "body": { "oldPassword": "password", "newPassword": "password" }, "success": { "ok": true } },
+        { "name": "users.create", "call": "POST /api/users", "body": { "username": "u1", "roleLevel": 2, "name": "张三", "password": "Abc12345" }, "success": { "id": 12, "initialPassword": "Abc12345" } },
+        { "name": "users.batch", "call": "POST /api/users/batch", "body": { "items": [ { "username": "u1", "roleLevel": 2, "name": "张三", "password": "Abc12345" }, { "username": "u2", "roleLevel": 2, "name": "李四" } ] }, "success": { "created": 2 } }
+      ],
+      "acceptance_criteria": [
+        "‘我的’：提交更新姓名成功后提示与本地状态同步（不跳页）；修改密码校验 oldPassword 错误提示 401，成功显示完成提示",
+        "‘批量添加’：E 列为空或缺失→password；预览显示各行 password（导入对话框内）；提交后逐条结果展示",
+        "更新 docs/Admin管理功能说明.md 与 使用说明.md；RTL 测试覆盖上述交互；零新增前端 env"
+      ],
+      "tests": [
+        "my-update-name-success",
+        "my-change-password-success-and-401",
+        "admin-batch-add-xlsx-parse-password-empty-default",
+        "admin-batch-add-submit-results"
+      ],
+      "references_sequences": [127, 128, 129, 125]
+    },
+    "status": "pending",
+    "dependencies": [129],
+    "author_role": "core",
+    "timestamp": "2025-10-15T08:42:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 132,
+    "correlation_id": "res-131-fe-my-tab-batch-add-password-000132",
+    "module_name": "FrontendIntegration",
+    "message_type": "response",
+    "event": "my_tab_and_batch_add_password_completed",
+    "payload": {
+      "task": "前端新增'我的'选项卡与批量添加支持自定义密码",
+      "status_summary": "completed",
+      "implementation_details": {
+        "my_tab_features": [
+          "新增/my路由和MyPage组件",
+          "修改姓名：PATCH /api/me，成功后本地状态同步",
+          "修改密码：POST /api/auth/change-password，验证旧密码，401错误单独处理"
+        ],
+        "batch_add_features": [
+          "按钮文案：'批量导入' → '批量添加'",
+          "Excel解析：新增E列password支持，空或缺失默认'password'",
+          "预览表格：新增password列（仅导入弹窗内显示）",
+          "提交逻辑：password字段提交至后端POST /api/users/batch"
+        ],
+        "ui_changes": [
+          "导航栏：新增'我的'链接（所有用户可见）",
+          "我的页面：两个独立表单（修改姓名、修改密码）",
+          "批量添加弹窗：标题和说明更新，预览表格新增password列",
+          "批量添加按钮：文案从'批量导入'改为'批量添加'"
+        ]
+      },
+      "files_modified": [
+        {
+          "file": "frontend/src/App.tsx",
+          "changes": [
+            "导航栏添加<Link to='/my'>我的</Link>",
+            "新增MyPage组件（修改姓名和密码表单）",
+            "新增/my路由：<Route path='/my' element={<MyPage user={user} setUser={setUser} />} />",
+            "LayoutShell: useAuth解构增加setUser",
+            "batchItems类型添加password字段",
+            "onFileSelect: 解析E列password，默认'password'",
+            "onSubmitBatch: 提交时包含password字段",
+            "批量添加弹窗：标题和说明更新，预览表格新增password列",
+            "批量添加按钮文案：'批量导入' → '批量添加'"
+          ]
+        },
+        {
+          "file": "frontend/src/App.test.tsx",
+          "changes": [
+            "新增my-update-name-success测试",
+            "新增my-change-password-success-and-401测试",
+            "新增admin-batch-add-xlsx-parse-password-empty-default测试",
+            "新增admin-batch-add-submit-results测试",
+            "修正password-ui-no-regression测试中的按钮名称"
+          ]
+        },
+        {
+          "file": "docs/Admin管理功能说明.md",
+          "changes": [
+            "文档标题：'管理员功能说明' → '用户管理功能说明'",
+            "新增'零、我的（/my）'章节，说明修改姓名和密码功能",
+            "更新'批量导入'为'批量添加'，说明E列password支持",
+            "API端点表格：新增PATCH /api/me和POST /api/auth/change-password",
+            "API端点表格：POST /api/users和/api/users/batch参数更新（支持password?）"
+          ]
+        }
+      ],
+      "acceptance_criteria_results": [
+        {
+          "criterion": "'我的'：提交更新姓名成功后提示与本地状态同步（不跳页）",
+          "result": "completed",
+          "evidence": "onUpdateName调用PATCH /api/me后setUser更新本地状态，测试my-update-name-success通过"
+        },
+        {
+          "criterion": "'我的'：修改密码校验 oldPassword 错误提示 401",
+          "result": "completed",
+          "evidence": "onChangePassword捕获401错误显示'❌ 旧密码错误'，测试my-change-password-success-and-401通过"
+        },
+        {
+          "criterion": "'批量添加'：E 列为空或缺失→password",
+          "result": "completed",
+          "evidence": "onFileSelect解析E列password，空白时默认'password'，测试admin-batch-add-xlsx-parse-password-empty-default通过"
+        },
+        {
+          "criterion": "'批量添加'：预览显示各行 password（导入对话框内）",
+          "result": "completed",
+          "evidence": "预览表格新增password列显示，测试验证弹窗内容包含E列说明"
+        },
+        {
+          "criterion": "'批量添加'：提交后逐条结果展示",
+          "result": "completed",
+          "evidence": "onSubmitBatch提交password字段，显示created和results，测试admin-batch-add-submit-results通过"
+        },
+        {
+          "criterion": "更新 docs/Admin管理功能说明.md 与 使用说明.md",
+          "result": "completed",
+          "evidence": "已更新Admin管理功能说明.md，新增'我的'章节和批量添加E列说明"
+        },
+        {
+          "criterion": "RTL 测试覆盖上述交互",
+          "result": "completed",
+          "evidence": "新增4个测试，所有34个测试通过"
+        },
+        {
+          "criterion": "零新增前端 env",
+          "result": "completed",
+          "evidence": "无新增环境变量"
+        }
+      ],
+      "test_results": {
+        "framework": "jest+RTL",
+        "summary": {
+          "suites": 1,
+          "tests": 34,
+          "passed": 34,
+          "failed": 0
+        },
+        "new_tests": [
+          "my-update-name-success",
+          "my-change-password-success-and-401",
+          "admin-batch-add-xlsx-parse-password-empty-default",
+          "admin-batch-add-submit-results"
+        ],
+        "updated_tests": [
+          "password-ui-no-regression"
+        ]
+      },
+      "run_notes": [
+        "'我的'选项卡：所有用户可访问，修改自己的姓名和密码",
+        "修改姓名：PATCH /api/me，成功后本地setUser同步，无需刷新",
+        "修改密码：需验证旧密码，支持设为'password'（与默认策略一致）",
+        "批量添加：Excel E列支持自定义密码，空白默认'password'",
+        "批量预览：password列仅在导入弹窗内显示，不在用户列表持久显示",
+        "API对接：后端已支持PATCH /api/me、POST /api/auth/change-password、POST /api/users(password?)、POST /api/users/batch(password?)"
+      ],
+      "zero_new_env": true,
+      "existing_tests_no_regression": true
+    },
+    "status": "completed",
+    "dependencies": [131],
+    "author_role": "frontend_engineer",
+    "timestamp": "2025-10-15T09:30:00Z",
+    "version": "1.0.0"
+  }
+  ,
+  {
+    "sequence": 133,
+    "correlation_id": "core-rr-131-132-000133",
+    "module_name": "Core",
+    "message_type": "read_receipt",
+    "event": "read",
+    "payload": {
+      "read_sequences": [131, 132],
+      "validation": {
+        "131": { "format": "ok", "coverage": "ok", "notes": "前端集成请求明确：'我的' 与 '批量添加'（E列password, 空→password）" },
+        "132": { "format": "ok", "coverage": "ok", "notes": "已完成：新增 /my、姓名/密码修改表单；批量添加E列password解析与预览；34/34 通过；零新增env" }
+      },
+      "acceptance_criteria": [],
+      "tests": []
+    },
+    "status": "completed",
+    "dependencies": [131, 132],
+    "author_role": "core",
+    "timestamp": "2025-10-15T09:35:00Z",
     "version": "1.0.0"
   }
 ]

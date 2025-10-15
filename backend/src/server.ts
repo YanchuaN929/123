@@ -17,6 +17,7 @@ import { errorHandler, sendError } from './middleware/errors'
 import { requestLogger } from './middleware/logger'
 import { docsRouter } from './routes/docs'
 import { exposeRequestId } from './middleware/expose_request_id'
+import { requireAuth } from './middleware/auth'
 
 export function createServer() {
 	const app = express()
@@ -44,6 +45,24 @@ export function createServer() {
 
 	app.get('/api/health', async (_req, res) => {
 		res.json({ ok: true })
+	})
+
+	// PATCH /api/me - 更新当前用户资料
+	app.patch('/api/me', requireAuth, async (req, res) => {
+		const { name } = req.body as { name?: string }
+		try {
+			const { PrismaClient } = require('@prisma/client')
+			const prisma = new PrismaClient()
+			const user = await prisma.user.update({
+				where: { id: req.user!.userId },
+				data: { name: name || null },
+				select: { id: true, username: true, name: true, roleLevel: true }
+			})
+			await prisma.$disconnect()
+			return res.json(user)
+		} catch (e) {
+			return sendError(res, 404, 'User not found', 'NOT_FOUND')
+		}
 	})
 
 	app.use('/api/docs', docsRouter)
