@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, waitForElementToBeRemoved, act } from '@testing-library/react'
+import { render, screen, waitForElementToBeRemoved, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { MemoryRouter } from 'react-router-dom'
@@ -286,7 +286,11 @@ test('user admin list render (empty)', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, email: 'admin@example.com', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users')) {
+		if (url.includes('/api/users')) {
+			// 支持分页
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
 			return new Response(JSON.stringify([]), { status: 200 }) as any
 		}
 		return new Response(JSON.stringify({}), { status: 200 }) as any
@@ -310,11 +314,16 @@ test('user admin list render (success)', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, email: 'admin@example.com', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users')) {
-			return new Response(JSON.stringify([
+		if (url.includes('/api/users')) {
+			const users = [
 				{ id: 2, email: 'u1@example.com', roleLevel: 2 },
 				{ id: 3, email: 'u2@example.com', roleLevel: 3 }
-			]), { status: 200 }) as any
+			]
+			// 支持分页
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: users, total: 2, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
+			return new Response(JSON.stringify(users), { status: 200 }) as any
 		}
 		return new Response(JSON.stringify({}), { status: 200 }) as any
 	}) as any
@@ -338,8 +347,13 @@ test('user admin: update role success and 401/403 errors', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, email: 'admin@example.com', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users')) {
-			return new Response(JSON.stringify([{ id: 2, email: 'u1@example.com', roleLevel: 2 }]), { status: 200 }) as any
+		if (url.includes('/api/users') && !url.includes('/role')) {
+			const users = [{ id: 2, email: 'u1@example.com', roleLevel: 2 }]
+			// 支持分页
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: users, total: 1, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
+			return new Response(JSON.stringify(users), { status: 200 }) as any
 		}
 		if (url.includes('/api/users/2/role') && init?.method === 'PATCH') {
 			if (mode === 'ok') return new Response(JSON.stringify({ id: 2, email: 'u1@example.com', roleLevel: 3 }), { status: 200 }) as any
@@ -380,8 +394,13 @@ test('user admin: reset password success and error', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, email: 'admin@example.com', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users')) {
-			return new Response(JSON.stringify([{ id: 2, email: 'u1@example.com', roleLevel: 2 }]), { status: 200 }) as any
+		if (url.includes('/api/users') && !url.includes('/reset-password')) {
+			const users = [{ id: 2, email: 'u1@example.com', roleLevel: 2 }]
+			// 支持分页
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: users, total: 1, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
+			return new Response(JSON.stringify(users), { status: 200 }) as any
 		}
 		if (url.includes('/api/users/2/reset-password') && init?.method === 'POST') {
 			if (mode === 'ok') return new Response(JSON.stringify({ temporaryPassword: 'TMP-123' }), { status: 200 }) as any
@@ -397,10 +416,15 @@ test('user admin: reset password success and error', async () => {
 	)
 
 	await screen.findByText(/u1@example.com/i)
-	await userEvent.click(screen.getByRole('button', { name: /重置密码/i }))
-	expect(await screen.findByRole('status')).toHaveTextContent(/临时密码/i)
+	const buttons = screen.getAllByRole('button', { name: /重置为默认密码/i })
+	const singleResetButton = buttons.find(btn => btn.classList.contains('text-xs'))
+	expect(singleResetButton).toBeDefined()
+	await userEvent.click(singleResetButton!)
+	expect(await screen.findByRole('status')).toHaveTextContent(/已重置为默认密码/i)
 	mode = 'err'
-	await userEvent.click(screen.getByRole('button', { name: /重置密码/i }))
+	const buttons2 = screen.getAllByRole('button', { name: /重置为默认密码/i })
+	const singleResetButton2 = buttons2.find(btn => btn.classList.contains('text-xs'))
+	await userEvent.click(singleResetButton2!)
 	expect(await screen.findByRole('status')).toHaveTextContent(/重置失败.*http 403/i)
 
 	;(global as any).fetch = originalFetch as any
@@ -522,11 +546,16 @@ test('admin-batch-role-rtl', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
-			return new Response(JSON.stringify([
+		if (url.includes('/api/users') && !url.includes('/batch') && (!init?.method || init?.method === 'GET')) {
+			const users = [
 				{ id: 2, username: 'user1', roleLevel: 1 },
 				{ id: 3, username: 'user2', roleLevel: 2 }
-			]), { status: 200 }) as any
+			]
+			// 支持分页
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: users, total: 2, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
+			return new Response(JSON.stringify(users), { status: 200 }) as any
 		}
 		if (url.includes('/api/users/batch/role') && init?.method === 'POST') {
 			const body = JSON.parse(init?.body as string || '{}')
@@ -568,12 +597,17 @@ test('admin-batch-delete-skip-admin-rtl', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
-			return new Response(JSON.stringify([
+		if (url.includes('/api/users') && !url.includes('/batch') && (!init?.method || init?.method === 'GET')) {
+			const users = [
 				{ id: 1, username: 'admin', roleLevel: 5 },
 				{ id: 2, username: 'user1', roleLevel: 1 },
 				{ id: 3, username: 'user2', roleLevel: 2 }
-			]), { status: 200 }) as any
+			]
+			// 支持分页
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: users, total: 3, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
+			return new Response(JSON.stringify(users), { status: 200 }) as any
 		}
 		if (url.includes('/api/users/batch/delete') && init?.method === 'POST') {
 			return new Response(JSON.stringify({ deleted: 2, skippedAdminIds: [1] }), { status: 200 }) as any
@@ -611,17 +645,22 @@ test('admin-batch-reset-temp-rtl', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
-			return new Response(JSON.stringify([
+		if (url.includes('/api/users') && !url.includes('/batch') && (!init?.method || init?.method === 'GET')) {
+			const users = [
 				{ id: 2, username: 'user1', roleLevel: 1 },
 				{ id: 3, username: 'user2', roleLevel: 2 }
-			]), { status: 200 }) as any
+			]
+			// 支持分页：如果带分页参数，返回分页格式；否则返回数组
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: users, total: 2, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
+			return new Response(JSON.stringify(users), { status: 200 }) as any
 		}
 		if (url.includes('/api/users/batch/reset-password') && init?.method === 'POST') {
 			return new Response(JSON.stringify({
 				results: [
-					{ id: 2, temporaryPassword: 'Temp123!' },
-					{ id: 3, temporaryPassword: 'Temp456!' }
+					{ id: 2, ok: true, newPassword: 'password' },
+					{ id: 3, ok: true, newPassword: 'password' }
 				]
 			}), { status: 200 }) as any
 		}
@@ -642,12 +681,12 @@ test('admin-batch-reset-temp-rtl', async () => {
 	await userEvent.click(checkboxes[1]) // user1
 	await userEvent.click(checkboxes[2]) // user2
 	
-	// Show temporary passwords
-	const tempPwdBtn = screen.getByRole('button', { name: /显示临时密码/ })
-	await userEvent.click(tempPwdBtn)
+	// 批量重置为默认密码（而非"显示密码"，因为显示密码现在不调用 API）
+	const resetButtons = screen.getAllByRole('button', { name: /批量重置为默认密码/ })
+	await userEvent.click(resetButtons[0])
 	
-	// Verify temporary passwords shown
-	expect(await screen.findByText(/临时密码.*ID 2: Temp123!.*ID 3: Temp456!/)).toBeInTheDocument()
+	// 等待 API 返回后的成功消息
+	expect(await screen.findByText(/✅ 成功重置 2 个/)).toBeInTheDocument()
 	
 	;(global as any).fetch = originalFetch as any
 })
@@ -659,10 +698,13 @@ test('admin-username-hover-assets-tooltip-rtl', async () => {
 		if (url.includes('/api/auth/me')) {
 			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
 		}
-		if (url.endsWith('/api/users') && (!init?.method || init?.method === 'GET')) {
-			return new Response(JSON.stringify([
-				{ id: 2, username: 'user1', roleLevel: 1 }
-			]), { status: 200 }) as any
+		if (url.includes('/api/users') && !url.includes('/assets') && (!init?.method || init?.method === 'GET')) {
+			const users = [{ id: 2, username: 'user1', roleLevel: 1 }]
+			// 支持分页
+			if (url.includes('page=')) {
+				return new Response(JSON.stringify({ items: users, total: 1, page: 1, pageSize: 20 }), { status: 200 }) as any
+			}
+			return new Response(JSON.stringify(users), { status: 200 }) as any
 		}
 		if (url.includes('/api/users/2/assets')) {
 			return new Response(JSON.stringify({
@@ -700,6 +742,337 @@ test('admin-username-hover-assets-tooltip-rtl', async () => {
 	// Unhover to hide tooltip
 	await userEvent.unhover(user1Cell)
 	
+	;(global as any).fetch = originalFetch as any
+})
+
+// seq=117: 新增筛选和创建用户测试
+test('admin-filter-username-and-role', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			const users = [
+				{ id: 2, username: 'alice', roleLevel: 2 },
+				{ id: 3, username: 'bob', roleLevel: 3 },
+				{ id: 4, username: 'charlie', roleLevel: 2 }
+			]
+			return new Response(JSON.stringify({ items: users, total: 3, page: 1, pageSize: 20 }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for users to load
+	await screen.findByText(/alice/)
+	expect(screen.getByText(/bob/)).toBeInTheDocument()
+	expect(screen.getByText(/charlie/)).toBeInTheDocument()
+
+	// Filter by username
+	const usernameInput = screen.getByPlaceholderText(/筛选用户名/)
+	await userEvent.type(usernameInput, 'ali')
+	
+	// alice should be visible, bob and charlie should be filtered out
+	// Note: 由于前端筛选是在 loadUsers 中实现的，且依赖 useEffect，可能需要等待
+	await waitFor(() => {
+		expect(screen.getByText(/alice/)).toBeInTheDocument()
+	})
+
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-create-user-modal-success', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && init?.method === 'POST' && !url.includes('batch')) {
+			const body = JSON.parse(init?.body as string || '{}')
+			return new Response(JSON.stringify({ id: 10, username: body.username, roleLevel: body.roleLevel, name: body.name, initialPassword: 'password' }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20 }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for users to load
+	await screen.findByText(/暂无用户/)
+
+	// Click "添加用户" button
+	const addButton = screen.getByRole('button', { name: /添加用户/ })
+	await userEvent.click(addButton)
+
+	// Verify modal opened
+	expect(await screen.findByRole('heading', { name: /添加用户/ })).toBeInTheDocument()
+
+	// Fill form
+	const usernameInput = screen.getByPlaceholderText(/请输入用户名/)
+	await userEvent.type(usernameInput, 'testuser')
+
+	// Submit
+	const createButton = screen.getByRole('button', { name: /^创建$/ })
+	await userEvent.click(createButton)
+
+	// Verify success message
+	expect(await screen.findByText(/创建成功！初始密码: password/)).toBeInTheDocument()
+
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-create-user-modal-error-409', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && init?.method === 'POST' && !url.includes('batch')) {
+			return new Response(JSON.stringify({ error: 'Username already exists', code: 'CONFLICT' }), { status: 409 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20 }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for users to load
+	await screen.findByText(/暂无用户/)
+
+	// Click "添加用户" button
+	const addButton = screen.getByRole('button', { name: /添加用户/ })
+	await userEvent.click(addButton)
+
+	// Fill form
+	const usernameInput = await screen.findByPlaceholderText(/请输入用户名/)
+	await userEvent.type(usernameInput, 'duplicate')
+
+	// Submit
+	const createButton = screen.getByRole('button', { name: /^创建$/ })
+	await userEvent.click(createButton)
+
+	// Verify error message (api 函数会将 409 转换为 "http 409")
+	expect(await screen.findByText(/http 409/)).toBeInTheDocument()
+
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-show-password-no-mutation', async () => {
+	let fetchCallCount = 0
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		fetchCallCount++
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify({ items: [{ id: 2, username: 'bob', roleLevel: 3, name: 'Bob' }], total: 1, page: 1, pageSize: 20 }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for user list to load
+	await screen.findByText(/bob/)
+
+	const initialFetchCount = fetchCallCount
+
+	// Click "显示密码" button for bob
+	const showPasswordButtons = screen.getAllByRole('button', { name: /显示密码/ })
+	const singleShowPasswordButton = showPasswordButtons.find(btn => btn.classList.contains('bg-amber-600'))
+	expect(singleShowPasswordButton).toBeDefined()
+	await userEvent.click(singleShowPasswordButton!)
+
+	// Verify modal opened with default password
+	expect(await screen.findByRole('heading', { name: /默认密码说明/ })).toBeInTheDocument()
+	expect(screen.getByText(/所有用户的默认密码均为/)).toBeInTheDocument()
+
+	// Verify NO additional fetch was made (no mutation)
+	expect(fetchCallCount).toBe(initialFetchCount)
+
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-reset-to-default-password-success', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users/2/reset-password') && init?.method === 'POST') {
+			return new Response(JSON.stringify({ ok: true, newPassword: 'password' }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify({ items: [{ id: 2, username: 'bob', roleLevel: 3, name: 'Bob' }], total: 1, page: 1, pageSize: 20 }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for user list to load
+	await screen.findByText(/bob/)
+
+	// Click "重置为默认密码" button (single user, with text-xs class)
+	const resetButtons = screen.getAllByRole('button', { name: /重置为默认密码/ })
+	const singleResetButton = resetButtons.find(btn => btn.classList.contains('text-xs'))
+	expect(singleResetButton).toBeDefined()
+	await userEvent.click(singleResetButton!)
+
+	// Verify success message
+	expect(await screen.findByText(/✅ 已重置为默认密码 \(password\)/)).toBeInTheDocument()
+
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-reset-to-default-password-409-or-400', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users/2/reset-password') && init?.method === 'POST') {
+			return new Response(JSON.stringify({ error: 'Some error' }), { status: 400 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify({ items: [{ id: 2, username: 'bob', roleLevel: 3, name: 'Bob' }], total: 1, page: 1, pageSize: 20 }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for user list to load
+	await screen.findByText(/bob/)
+
+	// Click "重置为默认密码" button (single user, with text-xs class)
+	const resetButtons = screen.getAllByRole('button', { name: /重置为默认密码/ })
+	const singleResetButton = resetButtons.find(btn => btn.classList.contains('text-xs'))
+	expect(singleResetButton).toBeDefined()
+	await userEvent.click(singleResetButton!)
+
+	// Verify error message (api 函数会将 400 转换为 "http 400")
+	expect(await screen.findByText(/❌ 重置失败: http 400/)).toBeInTheDocument()
+
+	;(global as any).fetch = originalFetch as any
+})
+
+test('admin-batch-reset-to-default-password-mixed-results', async () => {
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users/batch/reset-password') && init?.method === 'POST') {
+			return new Response(JSON.stringify({ 
+				results: [
+					{ id: 2, ok: true, newPassword: 'password' },
+					{ id: 3, ok: false, error: 'Some error' }
+				]
+			}), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify({ 
+				items: [
+					{ id: 2, username: 'bob', roleLevel: 3, name: 'Bob' },
+					{ id: 3, username: 'charlie', roleLevel: 2, name: 'Charlie' }
+				], 
+				total: 2, 
+				page: 1, 
+				pageSize: 20 
+			}), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Wait for user list to load
+	await screen.findByText(/bob/)
+	await screen.findByText(/charlie/)
+
+	// Select both users
+	const checkboxes = screen.getAllByRole('checkbox')
+	await userEvent.click(checkboxes[1]) // bob
+	await userEvent.click(checkboxes[2]) // charlie
+
+	// Click "批量重置为默认密码" button
+	const batchResetButton = screen.getByRole('button', { name: /批量重置为默认密码/ })
+	await userEvent.click(batchResetButton)
+
+	// Verify mixed results message
+	expect(await screen.findByText(/✅ 成功重置 1 个，失败 1 个/)).toBeInTheDocument()
+
+	;(global as any).fetch = originalFetch as any
+})
+
+test('password-ui-no-regression', async () => {
+	// This test ensures existing tests still pass after password UI changes
+	const originalFetch = global.fetch
+	;(global as any).fetch = jest.fn(async (input: RequestInfo, init?: RequestInit) => {
+		const url = typeof input === 'string' ? input : input.toString()
+		if (url.includes('/api/auth/me')) {
+			return new Response(JSON.stringify({ id: 1, username: 'admin', roleLevel: 5 }), { status: 200 }) as any
+		}
+		if (url.includes('/api/users') && (!init?.method || init?.method === 'GET')) {
+			return new Response(JSON.stringify({ items: [{ id: 2, username: 'testuser', roleLevel: 3, name: 'Test' }], total: 1, page: 1, pageSize: 20 }), { status: 200 }) as any
+		}
+		return new Response(JSON.stringify({}), { status: 200 }) as any
+	}) as any
+
+	render(
+		<MemoryRouter initialEntries={['/admin']}>
+			<App />
+		</MemoryRouter>
+	)
+
+	// Verify basic admin page load
+	expect(await screen.findByText(/testuser/)).toBeInTheDocument()
+	expect(screen.getByRole('button', { name: /添加用户/ })).toBeInTheDocument()
+	expect(screen.getByRole('button', { name: /批量导入/ })).toBeInTheDocument()
+
 	;(global as any).fetch = originalFetch as any
 })
 

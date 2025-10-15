@@ -1,0 +1,705 @@
+﻿
+> oa-frontend@0.1.0 test
+> jest --passWithNoTests
+
+node.exe : ts-jest[ts-jest-transformer] (WARN) Define `ts-jest` config under `globals` is deprecated. Please do
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ts-jest[ts-jest...ated. Please do:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+transform: {
+    <transform_regex>: ['ts-jest', { /* ts-jest config goes here in Jest */ }],
+},
+See more at https://kulshekhar.github.io/ts-jest/docs/getting-started/presets#advanced
+ts-jest[config] (WARN) 
+    The "ts-jest" config option "isolatedModules" is deprecated and will be removed in v30.0.0. Please use "isolatedMod
+ules: true" in D:/Programs/OA/frontend/tsconfig.json instead, see https://www.typescriptlang.org/tsconfig/#isolatedModu
+les
+  
+  console.warn
+    鈿狅笍 React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+
+      20 |     const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
+      21 |
+    > 22 |     render(
+         |           ^
+      23 |         <MemoryRouter initialEntries={['/reports']}>
+      24 |             <App />
+      25 |         </MemoryRouter>
+
+      at warnOnce (../node_modules/react-router/lib/deprecations.ts:9:13)
+      at logDeprecation (../node_modules/react-router/lib/deprecations.ts:14:3)
+      at logV6DeprecationWarnings (../node_modules/react-router/lib/deprecations.ts:26:5)
+      at ../node_modules/react-router/lib/components.tsx:257:25
+      at commitHookEffectListMount (../node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+      at commitPassiveMountOnFiber (../node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+      at commitPassiveMountEffects_complete (../node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+      at commitPassiveMountEffects_begin (../node_modules/react-dom/cjs/react-dom.development.js:24917:7)
+      at commitPassiveMountEffects (../node_modules/react-dom/cjs/react-dom.development.js:24905:3)
+      at flushPassiveEffectsImpl (../node_modules/react-dom/cjs/react-dom.development.js:27078:3)
+      at flushPassiveEffects (../node_modules/react-dom/cjs/react-dom.development.js:27023:14)
+      at ../node_modules/react-dom/cjs/react-dom.development.js:26808:9
+      at flushActQueue (../node_modules/react/cjs/react.development.js:2667:24)
+      at act (../node_modules/react/cjs/react.development.js:2582:11)
+      at ../node_modules/@testing-library/react/dist/act-compat.js:47:25
+      at renderRoot (../node_modules/@testing-library/react/dist/pure.js:190:26)
+      at render (../node_modules/@testing-library/react/dist/pure.js:292:10)
+      at Object.<anonymous> (src/App.test.tsx:22:11)
+
+  console.warn
+    鈿狅笍 React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+      20 |     const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
+      21 |
+    > 22 |     render(
+         |           ^
+      23 |         <MemoryRouter initialEntries={['/reports']}>
+      24 |             <App />
+      25 |         </MemoryRouter>
+
+      at warnOnce (../node_modules/react-router/lib/deprecations.ts:9:13)
+      at logDeprecation (../node_modules/react-router/lib/deprecations.ts:14:3)
+      at logV6DeprecationWarnings (../node_modules/react-router/lib/deprecations.ts:37:5)
+      at ../node_modules/react-router/lib/components.tsx:257:25
+      at commitHookEffectListMount (../node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+      at commitPassiveMountOnFiber (../node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+      at commitPassiveMountEffects_complete (../node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+      at commitPassiveMountEffects_begin (../node_modules/react-dom/cjs/react-dom.development.js:24917:7)
+      at commitPassiveMountEffects (../node_modules/react-dom/cjs/react-dom.development.js:24905:3)
+      at flushPassiveEffectsImpl (../node_modules/react-dom/cjs/react-dom.development.js:27078:3)
+      at flushPassiveEffects (../node_modules/react-dom/cjs/react-dom.development.js:27023:14)
+      at ../node_modules/react-dom/cjs/react-dom.development.js:26808:9
+      at flushActQueue (../node_modules/react/cjs/react.development.js:2667:24)
+      at act (../node_modules/react/cjs/react.development.js:2582:11)
+      at ../node_modules/@testing-library/react/dist/act-compat.js:47:25
+      at renderRoot (../node_modules/@testing-library/react/dist/pure.js:190:26)
+      at render (../node_modules/@testing-library/react/dist/pure.js:292:10)
+      at Object.<anonymous> (src/App.test.tsx:22:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout.<anonymous> (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout.<anonymous> (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout.<anonymous> (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout._onTimeout (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+  console.warn
+    Headless UI has polyfilled `Element.prototype.getAnimations` for your tests.
+    Please install a proper polyfill e.g. `jsdom-testing-mocks`, to silence these warnings.
+    
+    Example usage:
+    ```js
+    import { mockAnimationsApi } from 'jsdom-testing-mocks'
+    mockAnimationsApi()
+    ```
+
+      at HTMLDivElement.getAnimationsPolyfill [as getAnimations] (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4140:15)
+      at waitForTransition (../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4288:78)
+      at ../node_modules/@headlessui/react/dist/headlessui.dev.cjs:4274:13
+      at invokeTheCallbackFunction (../node_modules/jsdom/lib/jsdom/living/generated/Function.js:19:26)
+      at runAnimationFrameCallbacks (../node_modules/jsdom/lib/jsdom/browser/Window.js:603:13)
+      at Timeout.<anonymous> (../node_modules/jsdom/lib/jsdom/browser/Window.js:581:11)
+
+FAIL src/App.test.tsx (8.95 s)
+  鈭?rate-limit-429-ui-feedback (393 ms)
+  鈭?route guard redirects to login when unauthenticated (48 ms)
+  鈭?admin menu is visible when roleLevel=5 (70 ms)
+  鈭?renders albums list placeholder after auth (38 ms)
+  鈭?modal-open-close (327 ms)
+  鈭?reports link visible only when roleLevel>=2 (47 ms)
+  鈭?reports submit success 202 shows accepted message and sets taskId (109 ms)
+  鈭?report status 200/404/502/504 handling via Refresh (576 ms)
+  鈭?polling toggle triggers immediate refresh when enabled (204 ms)
+  鈭?user admin visibility: only admin can see and access (30 ms)
+  鈭?user admin list render (empty) (63 ms)
+  鈭?user admin list render (success) (78 ms)
+  鈭?user admin: update role success and 401/403 errors (392 ms)
+  鈭?user admin: reset password success and error (357 ms)
+  鈭?audit logs visibility: only admin can access (47 ms)
+  鈭?audit logs list empty (62 ms)
+  鈭?audit logs list error 403 (79 ms)
+  鈭?audit logs list success + filters apply + pagination (753 ms)
+  鈭?admin-batch-role-rtl (357 ms)
+  鈭?admin-batch-delete-skip-admin-rtl (328 ms)
+  鈭?admin-batch-reset-temp-rtl (442 ms)
+  鈭?admin-username-hover-assets-tooltip-rtl (708 ms)
+  鈭?admin-filter-username-and-role (267 ms)
+  鈭?admin-create-user-modal-success (579 ms)
+  脳 admin-create-user-modal-error-409 (1478 ms)
+
+  鈼?admin-create-user-modal-error-409
+
+    Unable to find an element with the text: /Username already exists/. This could be because the text is broken up by 
+multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+    Ignored nodes: comments, script, style
+    [36m<body>[39m
+      [36m<div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"min-h-screen bg-gray-50 text-gray-900"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"px-4 py-3 shadow bg-white flex items-center justify-between"[39m
+          [36m>[39m
+            [36m<h1[39m
+              [33mclass[39m=[32m"text-lg font-semibold"[39m
+            [36m>[39m
+              [0mOA Frontend[0m
+            [36m</h1>[39m
+            [36m<nav[39m
+              [33mclass[39m=[32m"space-x-4"[39m
+            [36m>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"text-blue-600 hover:underline"[39m
+                [33mhref[39m=[32m"/albums"[39m
+              [36m>[39m
+                [0mAlbums[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"text-blue-600 hover:underline"[39m
+                [33mhref[39m=[32m"/my-opinions"[39m
+              [36m>[39m
+                [0mMy Opinions[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"text-blue-600 hover:underline"[39m
+                [33mhref[39m=[32m"/reports"[39m
+              [36m>[39m
+                [0mReports[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"text-blue-600 hover:underline"[39m
+                [33mhref[39m=[32m"/admin"[39m
+              [36m>[39m
+                [0mAdmin[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"text-blue-600 hover:underline"[39m
+                [33mhref[39m=[32m"/admin/audit-logs"[39m
+              [36m>[39m
+                [0mAuditLogs[0m
+              [36m</a>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ml-4 px-3 py-1 rounded bg-gray-700 text-white"[39m
+              [36m>[39m
+                [0mLogout[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"ml-4 px-3 py-1 rounded bg-blue-600 text-white"[39m
+              [36m>[39m
+                [0mOpen Modal[0m
+              [36m</button>[39m
+            [36m</nav>[39m
+          [36m</header>[39m
+          [36m<main[39m
+            [33mclass[39m=[32m"p-6"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"max-w-6xl mx-auto space-y-4"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center justify-between"[39m
+              [36m>[39m
+                [36m<h2[39m
+                  [33mclass[39m=[32m"text-lg font-semibold"[39m
+                [36m>[39m
+                  [0m鐢ㄦ埛绠＄悊[0m
+                [36m</h2>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex gap-2"[39m
+                [36m>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"rounded bg-blue-600 text-white px-3 py-1 text-sm"[39m
+                  [36m>[39m
+                    [0m娣诲姞鐢ㄦ埛[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"rounded bg-indigo-600 text-white px-3 py-1 text-sm"[39m
+                  [36m>[39m
+                    [0m鎵归噺瀵煎叆[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex gap-2 items-center"[39m
+              [36m>[39m
+                [36m<input[39m
+                  [33mclass[39m=[32m"border rounded px-2 py-1 text-sm"[39m
+                  [33mplaceholder[39m=[32m"绛涢€夌敤鎴峰悕..."[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<select[39m
+                  [33mclass[39m=[32m"border rounded px-2 py-1 text-sm"[39m
+                [36m>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m>[39m
+                    [0m鍏ㄩ儴瑙掕壊[0m
+                  [36m</option>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m"1"[39m
+                  [36m>[39m
+                    [0m瑙掕壊 [0m
+                    [0m1[0m
+                  [36m</option>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m"2"[39m
+                  [36m>[39m
+                    [0m瑙掕壊 [0m
+                    [0m2[0m
+                  [36m</option>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m"3"[39m
+                  [36m>[39m
+                    [0m瑙掕壊 [0m
+                    [0m3[0m
+                  [36m</option>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m"4"[39m
+                  [36m>[39m
+                    [0m瑙掕壊 [0m
+                    [0m4[0m
+                  [36m</option>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m"5"[39m
+                  [36m>[39m
+                    [0m瑙掕壊 [0m
+                    [0m5[0m
+                  [36m</option>[39m
+                [36m</select>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-2"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex gap-2"[39m
+                [36m>[39m
+                  [36m<select[39m
+                    [33mclass[39m=[32m"border rounded px-2 py-1 text-sm"[39m
+                  [36m>[39m
+                    [36m<option[39m
+                      [33mdisabled[39m=[32m""[39m
+                      [33mselected[39m=[32m""[39m
+                      [33mvalue[39m=[32m""[39m
+                    [36m>[39m
+                      [0m鎵归噺鏀硅鑹?[0m
+                    [36m</option>[39m
+                    [36m<option[39m
+                      [33mvalue[39m=[32m"1"[39m
+                    [36m>[39m
+                      [0m璁句负瑙掕壊 [0m
+                      [0m1[0m
+                    [36m</option>[39m
+                    [36m<option[39m
+                      [33mvalue[39m=[32m"2"[39m
+                    [36m>[39m
+                      [0m璁句负瑙掕壊 [0m
+                      [0m2[0m
+                    [36m</option>[39m
+                    [36m<option[39m
+                      [33mvalue[39m=[32m"3"[39m
+                    [36m>[39m
+                      [0m璁句负瑙掕壊 [0m
+                      [0m3[0m
+                    [36m</option>[39m
+                    [36m<option[39m
+                      [33mvalue[39m=[32m"4"[39m
+                    [36m>[39m
+                      [0m璁句负瑙掕壊 [0m
+                      [0m4[0m
+                    [36m</option>[39m
+                    [36m<option[39m
+                      [33mvalue[39m=[32m"5"[39m
+                    [36m>[39m
+                      [0m璁句负瑙掕壊 [0m
+                      [0m5[0m
+                    [36m</option>[39m
+                  [36m</select>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"rounded bg-green-600 text-white px-3 py-1 text-sm"[39m
+                  [36m>[39m
+                    [0m鏄剧ず瀵嗙爜[0m
+                  [36m</button>[39m
+                  [36m<button[39m
+                    [33mclass[39m=[32m"rounded bg-red-600 text-white px-3 py-1 text-sm"[39m
+                  [36m>[39m
+                    [0m鎵归噺鍒犻櫎[0m
+                  [36m</button>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [0m鏆傛棤鐢ㄦ埛[0m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</main>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mid[39m=[32m"headlessui-portal-root"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mdata-headlessui-portal[39m=[32m""[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-headlessui-focus-guard[39m=[32m"true"[39m
+            [33mstyle[39m=[32m"position: fixed; top: 1px; left: 1px; width: 1px; height: 0px; padding: 0px; margin: 
+-1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m/>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33maria-labelledby[39m=[32m"headlessui-dialog-title-:rv:"[39m
+              [33maria-modal[39m=[32m"true"[39m
+              [33mclass[39m=[32m"relative z-10"[39m
+              [33mdata-headlessui-state[39m=[32m"open"[39m
+              [33mdata-open[39m=[32m""[39m
+              [33mid[39m=[32m"headlessui-dialog-:ro:"[39m
+              [33mrole[39m=[32m"dialog"[39m
+              [33mstyle[39m=[32m""[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity"[39m
+                [33mstyle[39m=[32m""[39m
+              [36m/>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"fixed inset-0 z-10 overflow-y-auto"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0
+"[39m
+                [36m>[39m
+                  [36m<div[39m
+                    [33mclass[39m=[32m"relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-le
+ft shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6"[39m
+                    [33mdata-headlessui-state[39m=[32m"open"[39m
+                    [33mdata-open[39m=[32m""[39m
+                    [33mid[39m=[32m"headlessui-dialog-panel-:ru:"[39m
+                    [33mstyle[39m=[32m""[39m
+                  [36m>[39m
+                    [36m<h3[39m
+                      [33mclass[39m=[32m"text-base font-semibold leading-6 text-gray-900 mb-4"[39m
+                      [33mdata-headlessui-state[39m=[32m"open"[39m
+                      [33mdata-open[39m=[32m""[39m
+                      [33mid[39m=[32m"headlessui-dialog-title-:rv:"[39m
+                    [36m>[39m
+                      [0m娣诲姞鐢ㄦ埛[0m
+                    [36m</h3>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"space-y-3"[39m
+                    [36m>[39m
+                      [36m<div>[39m
+                        [36m<label[39m
+                          [33mclass[39m=[32m"block text-sm font-medium mb-1"[39m
+                        [36m>[39m
+                          [0m鐢ㄦ埛鍚?*[0m
+                        [36m</label>[39m
+                        [36m<input[39m
+                          [33mclass[39m=[32m"w-full border rounded px-2 py-1"[39m
+                          [33mplaceholder[39m=[32m"璇疯緭鍏ョ敤鎴峰悕"[39m
+                          [33mtype[39m=[32m"text"[39m
+                          [33mvalue[39m=[32m"duplicate"[39m
+                        [36m/>[39m
+                      [36m</div>[39m
+                      [36m<div>[39m
+                        [36m<label[39m
+                          [33mclass[39m=[32m"block text-sm font-medium mb-1"[39m
+                        [36m>[39m
+                          [0m瑙掕壊绛夌骇 *[0m
+                        [36m</label>[39m
+                        [36m<select[39m
+                          [33mclass[39m=[32m"w-full border rounded px-2 py-1"[39m
+                        [36m>[39m
+                          [36m<option[39m
+                            [33mvalue[39m=[32m"1"[39m
+                          [36m>[39m
+                            [0m瑙掕壊 [0m
+                            [0m1[0m
+                          [36m</option>[39m
+                          [36m<option[39m
+                            [33mvalue[39m=[32m"2"[39m
+                          [36m>[39m
+                            [0m瑙掕壊 [0m
+                            [0m2[0m
+                          [36m</option>[39m
+                          [36m<option[39m
+                            [33mvalue[39m=[32m"3"[39m
+                          [36m>[39m
+                            [0m瑙掕壊 [0m
+                            [0m3[0m
+                          [36m</option>[39m
+                          [36m<option[39m
+                            [33mvalue[39m=[32m"4"[39m
+                          [36m>[39m
+                            [0m瑙掕壊 [0m
+                            [0m4[0m
+                          [36m</option>[39m
+                          [36m<option[39m
+                            [33mvalue[39m=[32m"5"[39m
+                          [36m>[39m
+                            [0m瑙掕壊 [0m
+                            [0m5[0m
+                          [36m</option>[39m
+                        [36m</select>[39m
+                      [36m</div>[39m
+                      [36m<div>[39m
+                        [36m<label[39m
+                          [33mclass[39m=[32m"block text-sm font-medium mb-1"[39m
+                        [36m>[39m
+                          [0m濮撳悕[0m
+                        [36m</label>[39m
+                        [36m<input[39m
+                          [33mclass[39m=[32m"w-full border rounded px-2 py-1"[39m
+                          [33mplaceholder[39m=[32m"鍙€?[39m
+                          [33mtype[39m=[32m"text"[39m
+                          [33mvalue[39m=[32m""[39m
+                        [36m/>[39m
+                      [36m</div>[39m
+                      [36m<div[39m
+                        [33mclass[39m=[32m"text-red-600 text-sm"[39m
+                      [36m>[39m
+                        [0m鉂?http 409[0m
+                      [36m</div>[39m
+                    [36m</div>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"mt-5 sm:mt-6 flex gap-2"[39m
+                    [36m>[39m
+                      [36m<button[39m
+                        [33mclass[39m=[32m"flex-1 inline-flex justify-center rounded-md bg-blue-600 px-3 py-2 text-s
+m font-semibold text-white shadow-sm hover:bg-blue-500 disabled:bg-gray-400"[39m
+                      [36m>[39m
+                        [0m鍒涘缓[0m
+                      [36m</button>[39m
+                      [36m<button[39m
+                        [33mclass[39m=[32m"flex-1 inline-flex justify-center rounded-md bg-white px-3 py-2 text-sm f
+ont-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50"[39m
+                      [36m>[39m
+                        [0m鍙栨秷[0m
+                      [36m</button>[39m
+                    [36m</div>[39m
+                  [36m</div>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<button[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mdata-headlessui-focus-guard[39m=[32m"true"[39m
+            [33mstyle[39m=[32m"position: fixed; top: 1px; left: 1px; width: 1px; height: 0px; padding: 0px; margin: 
+-1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px;"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m/>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</body>[39m
+
+      871 |
+      872 | 	// Verify error message
+    > 873 | 	expect(await screen.findByText(/Username already exists/)).toBeInTheDocument()
+          | 	                    ^
+      874 |
+      875 | 	;(global as any).fetch = originalFetch as any
+      876 | })
+
+      at waitForWrapper (../node_modules/@testing-library/dom/dist/wait-for.js:163:27)
+      at ../node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+      at Object.<anonymous> (src/App.test.tsx:873:22)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 24 passed, 25 total
+Snapshots:   0 total
+Time:        10.07 s
+Ran all test suites.
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path D:\Programs\OA\frontend
+npm error workspace oa-frontend@0.1.0
+npm error location D:\Programs\OA\frontend
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c jest --passWithNoTests

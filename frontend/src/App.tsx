@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Dialog, Transition } from '@headlessui/react'
+import * as XLSX from 'xlsx'
 
 type User = { id: number, email?: string, username?: string, name?: string, roleLevel: number }
 type Album = { id: number, code: string, projectNo: string, plant: string }
@@ -455,13 +456,66 @@ function UserAdminPage({ user }: { user: User }) {
 	const [hoveredUserId, setHoveredUserId] = useState<number | null>(null)
 	const [hoverTimer, setHoverTimer] = useState<number | null>(null)
 	const [hoverAssets, setHoverAssets] = useState<UserAsset | null>(null)
+	
+	// 分页状态
+	const [page, setPage] = useState(1)
+	const [pageSize, setPageSize] = useState(20)
+	const [total, setTotal] = useState(0)
+	
+	// 显示密码弹窗
+	const [showPasswords, setShowPasswords] = useState(false)
+	const [passwordsData, setPasswordsData] = useState<Array<{ id: number, username: string, password: string }>>([])
+
+	// 筛选状态
+	const [filterUsername, setFilterUsername] = useState('')
+	const [filterRoleLevel, setFilterRoleLevel] = useState<number | ''>('')
+
+	// 添加用户弹窗
+	const [showCreateModal, setShowCreateModal] = useState(false)
+	const [createForm, setCreateForm] = useState({ username: '', roleLevel: 2 as 1|2|3|4|5, name: '' })
+	const [createLoading, setCreateLoading] = useState(false)
+	const [createError, setCreateError] = useState('')
+	const [createSuccess, setCreateSuccess] = useState('')
+
+	// 批量导入弹窗
+	const [showBatchModal, setShowBatchModal] = useState(false)
+	const [batchItems, setBatchItems] = useState<Array<{ username: string, roleLevel: number, name?: string, _error?: string }>>([])
+	const [batchLoading, setBatchLoading] = useState(false)
+	const [batchResults, setBatchResults] = useState<{ created: number, results: Array<{ username: string, ok: boolean, id?: number, initialPassword?: string, error?: any }>, skipped: Array<{ username: string, reason: string }> } | null>(null)
 
 	async function loadUsers() {
 		setLoading(true)
 		setError('')
 		try {
-			const list = await api<Array<User & { isActive?: boolean }>>('/api/users')
-			setUsers(list)
+			// 获取所有用户数据（不带分页参数，以便前端筛选和分页）
+			const url = `/api/users`
+			const response = await api<{ items: Array<User & { isActive?: boolean }>, total: number, page: number, pageSize: number } | Array<User & { isActive?: boolean }>>(url)
+			
+			let allUsers: Array<User & { isActive?: boolean }> = []
+			
+			// 判断后端是否返回分页格式
+			if (Array.isArray(response)) {
+				allUsers = response
+			} else {
+				// 后端返回分页格式，但我们需要所有数据，所以直接使用 items
+				allUsers = response.items
+			}
+			
+			// 前端筛选（后端暂不支持筛选参数）
+			let filtered = allUsers
+			if (filterUsername) {
+				const keyword = filterUsername.toLowerCase()
+				filtered = filtered.filter(u => (u.username || '').toLowerCase().includes(keyword))
+			}
+			if (filterRoleLevel !== '') {
+				filtered = filtered.filter(u => u.roleLevel === filterRoleLevel)
+			}
+			
+			// 前端分页
+			const start = (page - 1) * pageSize
+			const end = start + pageSize
+			setUsers(filtered.slice(start, end))
+			setTotal(filtered.length)
 		} catch (err: any) {
 			setError(err.message)
 		} finally {
@@ -471,7 +525,8 @@ function UserAdminPage({ user }: { user: User }) {
 
 	useEffect(() => {
 		loadUsers()
-	}, [])
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [page, pageSize, filterUsername, filterRoleLevel])
 
 	function toggleSelect(id: number) {
 		setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])
@@ -525,7 +580,45 @@ function UserAdminPage({ user }: { user: User }) {
 		}
 	}
 
-	async function onBatchResetPassword() {
+	// 显示密码（纯展示，不调用 API）
+	function onShowPassword(userId: number) {
+		const u = users.find(user => user.id === userId)
+		setPasswordsData([{ id: userId, username: u?.username || u?.email || `ID ${userId}`, password: 'password' }])
+		setShowPasswords(true)
+	}
+
+	// 批量显示密码（说明性弹窗）
+	function onBatchShowPassword() {
+		const ids = selectedIds.length > 0 ? selectedIds : []
+		if (ids.length === 0) {
+			setStatusMsg('请先选择用户')
+			return
+		}
+		setStatusMsg('')
+		const pwds = ids.map(id => {
+			const u = users.find(user => user.id === id)
+			return { id, username: u?.username || u?.email || `ID ${id}`, password: 'password' }
+		})
+		setPasswordsData(pwds)
+		setShowPasswords(true)
+	}
+
+	// 重置为默认密码（单个）
+	async function onResetToDefaultPassword(userId: number) {
+		setStatusMsg('')
+		try {
+			await api<{ ok: boolean, newPassword: string }>(`/api/users/${userId}/reset-password`, {
+				method: 'POST'
+			})
+			setStatusMsg(`✅ 已重置为默认密码 (password)`)
+			await loadUsers()
+		} catch (err: any) {
+			setStatusMsg(`❌ 重置失败: ${err.message}`)
+		}
+	}
+
+	// 批量重置为默认密码
+	async function onBatchResetToDefaultPassword() {
 		const ids = selectedIds.length > 0 ? selectedIds : []
 		if (ids.length === 0) {
 			setStatusMsg('请先选择用户')
@@ -533,13 +626,15 @@ function UserAdminPage({ user }: { user: User }) {
 		}
 		setStatusMsg('')
 		try {
-			const data = await api<{ results: Array<{ id: number, temporaryPassword: string }> }>('/api/users/batch/reset-password', {
+			const data = await api<{ results: Array<{ id: number, ok: boolean, newPassword?: string, error?: any }> }>('/api/users/batch/reset-password', {
 				method: 'POST',
 				body: JSON.stringify({ ids })
 			})
-			const passwords = data.results.map(r => `ID ${r.id}: ${r.temporaryPassword}`).join(' | ')
-			setStatusMsg(`✅ 临时密码: ${passwords}`)
+			const success = data.results.filter(r => r.ok).length
+			const failed = data.results.filter(r => !r.ok).length
+			setStatusMsg(`✅ 成功重置 ${success} 个${failed > 0 ? `，失败 ${failed} 个` : ''}`)
 			setSelectedIds([])
+			await loadUsers()
 		} catch (err: any) {
 			setStatusMsg(`❌ 批量重置失败: ${err.message}`)
 		}
@@ -593,16 +688,6 @@ function UserAdminPage({ user }: { user: User }) {
 		}
 	}
 
-	async function onResetPassword(targetId: number) {
-		setStatusMsg('')
-		try {
-			const data = await api<{ temporaryPassword: string }>(`/api/users/${targetId}/reset-password`, { method: 'POST' })
-			setStatusMsg(`临时密码: ${data?.temporaryPassword ?? '已重置'}`)
-		} catch (err: any) {
-			setStatusMsg(`重置失败: ${err.message}`)
-		}
-	}
-
 	async function onDeleteUser(targetId: number, roleLevel: number) {
 		if (roleLevel === 5) {
 			setStatusMsg('禁止删除管理员')
@@ -618,75 +703,243 @@ function UserAdminPage({ user }: { user: User }) {
 		}
 	}
 
+	// 添加单个用户
+	async function onCreateUser() {
+		setCreateError('')
+		setCreateSuccess('')
+		if (!createForm.username.trim()) {
+			setCreateError('用户名不能为空')
+			return
+		}
+		setCreateLoading(true)
+		try {
+			const data = await api<{ id: number, username: string, roleLevel: number, name?: string, initialPassword: string }>('/api/users', {
+				method: 'POST',
+				body: JSON.stringify({ username: createForm.username.trim(), roleLevel: createForm.roleLevel, name: createForm.name || undefined })
+			})
+			setCreateSuccess(`✅ 创建成功！初始密码: ${data.initialPassword}`)
+			setCreateForm({ username: '', roleLevel: 2, name: '' })
+			setTimeout(() => {
+				setShowCreateModal(false)
+				setCreateSuccess('')
+				loadUsers()
+			}, 3000)
+		} catch (err: any) {
+			setCreateError(`❌ ${err.message || '创建失败'}`)
+		} finally {
+			setCreateLoading(false)
+		}
+	}
+
+	// 解析 Excel 文件
+	function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+		const file = e.target.files?.[0]
+		if (!file) return
+		
+		const reader = new FileReader()
+		reader.onload = (evt) => {
+			try {
+				const data = new Uint8Array(evt.target?.result as ArrayBuffer)
+				const workbook = XLSX.read(data, { type: 'array' })
+				const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
+				const rows = XLSX.utils.sheet_to_json<any>(firstSheet, { header: 1 })
+				
+				// 跳过表头，解析数据：A=序号(忽略), B=username, C=roleLevel, D=name
+				const items: Array<{ username: string, roleLevel: number, name?: string, _error?: string }> = []
+				for (let i = 1; i < rows.length && i <= 1000; i++) {
+					const row = rows[i]
+					if (!row || row.length < 2) continue // 跳过空行
+					
+					const username = (row[1] || '').toString().trim()
+					const roleLevel = Number(row[2])
+					const name = (row[3] || '').toString().trim()
+					
+					const item: any = { username, roleLevel, name: name || undefined }
+					
+					// 校验
+					if (!username) {
+						item._error = 'username 不能为空'
+					} else if (![1,2,3,4,5].includes(roleLevel)) {
+						item._error = 'roleLevel 必须是 1-5'
+					}
+					
+					items.push(item)
+				}
+				
+				setBatchItems(items)
+				setBatchResults(null)
+			} catch (err: any) {
+				alert('解析 Excel 失败: ' + err.message)
+			}
+		}
+		reader.readAsArrayBuffer(file)
+		// 清空 input，允许重新选择同一文件
+		e.target.value = ''
+	}
+
+	// 删除预览中的某行
+	function onRemoveBatchItem(index: number) {
+		setBatchItems(prev => prev.filter((_, i) => i !== index))
+	}
+
+	// 提交批量导入
+	async function onSubmitBatch() {
+		// 过滤掉有错误的行
+		const validItems = batchItems.filter(item => !item._error)
+		if (validItems.length === 0) {
+			alert('没有有效的数据可以提交')
+			return
+		}
+		
+		setBatchLoading(true)
+		setBatchResults(null)
+		try {
+			const data = await api<{ created: number, results: Array<{ username: string, ok: boolean, id?: number, initialPassword?: string, error?: any }>, skipped: Array<{ username: string, reason: string }> }>('/api/users/batch', {
+				method: 'POST',
+				body: JSON.stringify({ items: validItems.map(({ username, roleLevel, name }) => ({ username, roleLevel, name })) })
+			})
+			setBatchResults(data)
+			// 清空成功的项
+			const failedUsernames = new Set(data.results.filter(r => !r.ok).map(r => r.username))
+			const skippedUsernames = new Set(data.skipped.map(s => s.username))
+			setBatchItems(prev => prev.filter(item => failedUsernames.has(item.username) || skippedUsernames.has(item.username)))
+			loadUsers()
+		} catch (err: any) {
+			alert('批量导入失败: ' + err.message)
+		} finally {
+			setBatchLoading(false)
+		}
+	}
+
 	if (user.roleLevel !== 5) {
 		return <div className="p-6">无权限访问</div>
 	}
 
+	const totalPages = Math.ceil(total / pageSize)
+
 	return (
-		<div className="max-w-6xl space-y-4">
+		<div className="max-w-6xl mx-auto space-y-4">
 			<div className="flex items-center justify-between">
 				<h2 className="text-lg font-semibold">用户管理</h2>
+				<div className="flex gap-2">
+					<button onClick={() => setShowCreateModal(true)} className="rounded bg-blue-600 text-white px-3 py-1 text-sm">添加用户</button>
+					<button onClick={() => setShowBatchModal(true)} className="rounded bg-indigo-600 text-white px-3 py-1 text-sm">批量导入</button>
+				</div>
+			</div>
+
+			{/* 筛选控件 */}
+			<div className="flex gap-2 items-center">
+				<input 
+					type="text" 
+					placeholder="筛选用户名..." 
+					value={filterUsername}
+					onChange={e => { setFilterUsername(e.target.value); setPage(1) }}
+					className="border rounded px-2 py-1 text-sm"
+				/>
+				<select 
+					value={filterRoleLevel}
+					onChange={e => { setFilterRoleLevel(e.target.value === '' ? '' : Number(e.target.value)); setPage(1) }}
+					className="border rounded px-2 py-1 text-sm"
+				>
+					<option value="">全部角色</option>
+					{[1,2,3,4,5].map(l => <option key={l} value={l}>角色 {l}</option>)}
+				</select>
+				{(filterUsername || filterRoleLevel !== '') && (
+					<button onClick={() => { setFilterUsername(''); setFilterRoleLevel(''); setPage(1) }} className="text-sm text-blue-600">清除筛选</button>
+				)}
+			</div>
+
+			{/* 批量操作 */}
+			<div className="flex items-center gap-2">
 				<div className="flex gap-2">
 					<select onChange={e => onBatchUpdateRole(Number(e.target.value))} className="border rounded px-2 py-1 text-sm" defaultValue="">
 						<option value="" disabled>批量改角色</option>
 						{[1,2,3,4,5].map(l => <option key={l} value={l}>设为角色 {l}</option>)}
 					</select>
-					<button onClick={onBatchResetPassword} className="rounded bg-green-600 text-white px-3 py-1 text-sm">显示临时密码</button>
+					<button onClick={onBatchShowPassword} className="rounded bg-green-600 text-white px-3 py-1 text-sm">显示密码</button>
+					<button onClick={onBatchResetToDefaultPassword} className="rounded bg-blue-600 text-white px-3 py-1 text-sm">批量重置为默认密码</button>
 					<button onClick={onBatchDelete} className="rounded bg-red-600 text-white px-3 py-1 text-sm">批量删除</button>
 				</div>
 			</div>
 			{loading && <div role="status">Loading...</div>}
 			{error && <div role="status" className="text-red-600">加载失败: {error}</div>}
-			{!loading && !error && users.length === 0 && <div role="status">暂无用户</div>}
-			{!loading && !error && users.length > 0 && (
-				<table className="w-full border text-sm">
-					<thead>
-						<tr className="bg-gray-100">
-							<th className="border px-2 py-1">
-								<input type="checkbox" checked={selectedIds.length === users.length} onChange={toggleSelectAll} />
-							</th>
-							<th className="border px-2 py-1 text-left">ID</th>
-							<th className="border px-2 py-1 text-left">Username</th>
-							<th className="border px-2 py-1 text-left">Role</th>
-							<th className="border px-2 py-1 text-left">Actions</th>
-						</tr>
-					</thead>
-					<tbody>
-						{users.map(u => (
-							<tr key={u.id} className={selectedIds.includes(u.id) ? 'bg-blue-50' : ''}>
-								<td className="border px-2 py-1">
-									<input type="checkbox" checked={selectedIds.includes(u.id)} onChange={() => toggleSelect(u.id)} />
-								</td>
-								<td className="border px-2 py-1">{u.id}</td>
-								<td className="border px-2 py-1 relative" onMouseEnter={() => onMouseEnterUsername(u.id)} onMouseLeave={onMouseLeaveUsername}>
-									{u.username || u.email || '-'}
-									{hoveredUserId === u.id && hoverAssets && (
-										<div className="absolute z-50 bg-white shadow-lg border rounded p-2 left-0 top-full mt-1 w-64 text-xs">
-											<div className="font-semibold mb-1">资产摘要</div>
-											<div>图册: {hoverAssets.albums.total} 个</div>
-											<div>图纸: {hoverAssets.drawings.total} 个</div>
-											{hoverAssets.albums.items.slice(0, 3).map(a => (
-												<div key={a.id} className="text-gray-600 truncate">{a.code} - {a.projectNo}</div>
-											))}
-										</div>
-									)}
-								</td>
-								<td className="border px-2 py-1">
-									<select aria-label={`role-${u.id}`} defaultValue={u.roleLevel} onChange={e => onUpdateRole(u.id, Number(e.target.value))} className="border rounded px-1 py-0.5">
-										{[1,2,3,4,5].map(l => (
-											<option key={l} value={l}>{l}</option>
+			{!loading && !error && (!users || users.length === 0) && <div role="status">暂无用户</div>}
+			{!loading && !error && users && users.length > 0 && (
+				<>
+					{/* 内容显示窗：固定表头、内部滚动 */}
+					<div className="border rounded overflow-hidden">
+						<div className="overflow-x-auto">
+							<div className="max-h-[600px] overflow-y-auto">
+								<table className="w-full text-sm">
+									<thead className="bg-gray-100 sticky top-0 z-10">
+										<tr>
+											<th className="border px-2 py-1 bg-gray-100">
+												<input type="checkbox" checked={selectedIds.length === users.length && users.length > 0} onChange={toggleSelectAll} />
+											</th>
+											<th className="border px-2 py-1 text-left bg-gray-100">ID</th>
+											<th className="border px-2 py-1 text-left bg-gray-100">Username</th>
+											<th className="border px-2 py-1 text-left bg-gray-100">Role</th>
+											<th className="border px-2 py-1 text-left bg-gray-100">Actions</th>
+										</tr>
+									</thead>
+									<tbody>
+										{users.map(u => (
+											<tr key={u.id} className={selectedIds.includes(u.id) ? 'bg-blue-50' : 'bg-white'}>
+												<td className="border px-2 py-1">
+													<input type="checkbox" checked={selectedIds.includes(u.id)} onChange={() => toggleSelect(u.id)} />
+												</td>
+												<td className="border px-2 py-1">{u.id}</td>
+												<td className="border px-2 py-1 relative" onMouseEnter={() => onMouseEnterUsername(u.id)} onMouseLeave={onMouseLeaveUsername}>
+													{u.username || u.email || '-'}
+													{hoveredUserId === u.id && hoverAssets && (
+														<div className="absolute z-50 bg-white shadow-lg border rounded p-2 left-0 top-full mt-1 w-64 text-xs">
+															<div className="font-semibold mb-1">资产摘要</div>
+															<div>图册: {hoverAssets.albums.total} 个</div>
+															<div>图纸: {hoverAssets.drawings.total} 个</div>
+															{hoverAssets.albums.items.slice(0, 3).map(a => (
+																<div key={a.id} className="text-gray-600 truncate">{a.code} - {a.projectNo}</div>
+															))}
+														</div>
+													)}
+												</td>
+												<td className="border px-2 py-1">
+													<select aria-label={`role-${u.id}`} value={u.roleLevel} onChange={e => onUpdateRole(u.id, Number(e.target.value))} className="border rounded px-1 py-0.5">
+														{[1,2,3,4,5].map(l => (
+															<option key={l} value={l}>{l}</option>
+														))}
+													</select>
+												</td>
+												<td className="border px-2 py-1 space-x-1">
+													<button className="rounded bg-amber-600 text-white px-2 py-1 text-xs" onClick={() => onShowPassword(u.id)}>显示密码</button>
+													<button className="rounded bg-purple-600 text-white px-2 py-1 text-xs" onClick={() => onViewAssets(u.id)}>查看资产</button>
+													<button className="rounded bg-blue-600 text-white px-2 py-1 text-xs" onClick={() => onResetToDefaultPassword(u.id)}>重置为默认密码</button>
+													<button disabled={u.roleLevel === 5} className="rounded bg-red-600 text-white px-2 py-1 text-xs disabled:opacity-50" onClick={() => onDeleteUser(u.id, u.roleLevel)}>删除</button>
+												</td>
+											</tr>
 										))}
-									</select>
-								</td>
-								<td className="border px-2 py-1">
-									<button className="mr-1 rounded bg-purple-600 text-white px-2 py-1 text-xs" onClick={() => onViewAssets(u.id)}>查看资产</button>
-									<button className="mr-1 rounded bg-blue-600 text-white px-2 py-1 text-xs" onClick={() => onResetPassword(u.id)}>重置密码</button>
-									<button disabled={u.roleLevel === 5} className="rounded bg-red-600 text-white px-2 py-1 text-xs disabled:opacity-50" onClick={() => onDeleteUser(u.id, u.roleLevel)}>删除</button>
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
+									</tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+					
+					{/* 分页控件 */}
+					<div className="flex items-center justify-between">
+						<div className="text-sm text-gray-600">
+							共 {total} 个用户，当前第 {page}/{totalPages} 页
+						</div>
+						<div className="flex items-center gap-2">
+							<span className="text-sm">每页显示：</span>
+							<select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }} className="border rounded px-2 py-1 text-sm">
+								<option value={20}>20</option>
+								<option value={50}>50</option>
+								<option value={100}>100</option>
+							</select>
+							<button disabled={page === 1} onClick={() => setPage(page - 1)} className="border rounded px-3 py-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed">上一页</button>
+							<button disabled={page >= totalPages} onClick={() => setPage(page + 1)} className="border rounded px-3 py-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed">下一页</button>
+						</div>
+					</div>
+				</>
 			)}
 			{statusMsg && <div role="status" className="text-sm text-gray-800 p-2 bg-yellow-50 border border-yellow-200 rounded">{statusMsg}</div>}
 
@@ -729,6 +982,160 @@ function UserAdminPage({ user }: { user: User }) {
 									)}
 									<div className="mt-5 sm:mt-6">
 										<button className="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700" onClick={() => setShowAssets(false)}>关闭</button>
+									</div>
+								</Dialog.Panel>
+							</Transition.Child>
+						</div>
+					</div>
+				</Dialog>
+			</Transition.Root>
+
+			{/* 密码显示弹窗 */}
+			<Transition.Root show={showPasswords} as={Fragment}>
+				<Dialog as="div" className="relative z-10" onClose={setShowPasswords}>
+					<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+						<div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+					</Transition.Child>
+					<div className="fixed inset-0 z-10 overflow-y-auto">
+						<div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+							<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enterTo="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leaveFrom="opacity-100 translate-y-0 sm:scale-100" leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+								<Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+									<Dialog.Title as="h3" className="text-base font-semibold leading-6 text-gray-900 mb-4">默认密码说明</Dialog.Title>
+									<div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded text-sm text-gray-700">
+										所有用户的默认密码均为：<span className="font-mono font-bold text-blue-600">password</span>
+									</div>
+									<div className="space-y-2">
+										{passwordsData.map(p => (
+											<div key={p.id} className="flex items-center justify-between p-2 border rounded bg-gray-50">
+												<span className="font-medium text-sm">{p.username}</span>
+												<span className="font-mono text-sm text-blue-600">{p.password}</span>
+											</div>
+										))}
+									</div>
+									<div className="mt-5 sm:mt-6">
+										<button onClick={() => setShowPasswords(false)} className="inline-flex w-full justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">关闭</button>
+									</div>
+								</Dialog.Panel>
+							</Transition.Child>
+						</div>
+					</div>
+				</Dialog>
+			</Transition.Root>
+
+			{/* 添加用户弹窗 */}
+			<Transition.Root show={showCreateModal} as={Fragment}>
+				<Dialog as="div" className="relative z-10" onClose={() => { setShowCreateModal(false); setCreateError(''); setCreateSuccess('') }}>
+					<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+						<div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+					</Transition.Child>
+					<div className="fixed inset-0 z-10 overflow-y-auto">
+						<div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+							<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enterTo="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leaveFrom="opacity-100 translate-y-0 sm:scale-100" leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+								<Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+									<Dialog.Title as="h3" className="text-base font-semibold leading-6 text-gray-900 mb-4">添加用户</Dialog.Title>
+									<div className="space-y-3">
+										<div>
+											<label className="block text-sm font-medium mb-1">用户名 *</label>
+											<input type="text" value={createForm.username} onChange={e => setCreateForm(prev => ({ ...prev, username: e.target.value }))} className="w-full border rounded px-2 py-1" placeholder="请输入用户名" disabled={createLoading} />
+										</div>
+										<div>
+											<label className="block text-sm font-medium mb-1">角色等级 *</label>
+											<select value={createForm.roleLevel} onChange={e => setCreateForm(prev => ({ ...prev, roleLevel: Number(e.target.value) as 1|2|3|4|5 }))} className="w-full border rounded px-2 py-1" disabled={createLoading}>
+												{[1,2,3,4,5].map(l => <option key={l} value={l}>角色 {l}</option>)}
+											</select>
+										</div>
+										<div>
+											<label className="block text-sm font-medium mb-1">姓名</label>
+											<input type="text" value={createForm.name} onChange={e => setCreateForm(prev => ({ ...prev, name: e.target.value }))} className="w-full border rounded px-2 py-1" placeholder="可选" disabled={createLoading} />
+										</div>
+										{createError && <div className="text-red-600 text-sm">{createError}</div>}
+										{createSuccess && <div className="text-green-600 text-sm">{createSuccess}</div>}
+									</div>
+									<div className="mt-5 sm:mt-6 flex gap-2">
+										<button onClick={onCreateUser} disabled={createLoading} className="flex-1 inline-flex justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:bg-gray-400">{createLoading ? '创建中...' : '创建'}</button>
+										<button onClick={() => { setShowCreateModal(false); setCreateError(''); setCreateSuccess('') }} disabled={createLoading} className="flex-1 inline-flex justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">取消</button>
+									</div>
+								</Dialog.Panel>
+							</Transition.Child>
+						</div>
+					</div>
+				</Dialog>
+			</Transition.Root>
+
+			{/* 批量导入弹窗 */}
+			<Transition.Root show={showBatchModal} as={Fragment}>
+				<Dialog as="div" className="relative z-10" onClose={() => { setShowBatchModal(false); setBatchItems([]); setBatchResults(null) }}>
+					<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+						<div className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+					</Transition.Child>
+					<div className="fixed inset-0 z-10 overflow-y-auto">
+						<div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+							<Transition.Child as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enterTo="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leaveFrom="opacity-100 translate-y-0 sm:scale-100" leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+								<Dialog.Panel className="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+									<Dialog.Title as="h3" className="text-base font-semibold leading-6 text-gray-900 mb-4">批量导入用户 (.xlsx)</Dialog.Title>
+									<div className="text-sm text-gray-600 mb-3">
+										格式：A列=序号(忽略), B列=username, C列=roleLevel(1-5), D列=name(可选)。最多1000行。
+									</div>
+									<div className="mb-4">
+										<input type="file" accept=".xlsx,.xls" onChange={onFileSelect} className="text-sm" />
+									</div>
+
+									{/* 预览与校验 */}
+									{batchItems.length > 0 && (
+										<>
+											<div className="text-sm font-medium mb-2">预览 ({batchItems.length} 行)</div>
+											<div className="max-h-60 overflow-y-auto border rounded mb-4">
+												<table className="w-full text-xs">
+													<thead className="bg-gray-100 sticky top-0">
+														<tr>
+															<th className="border px-2 py-1">username</th>
+															<th className="border px-2 py-1">roleLevel</th>
+															<th className="border px-2 py-1">name</th>
+															<th className="border px-2 py-1">状态</th>
+															<th className="border px-2 py-1">操作</th>
+														</tr>
+													</thead>
+													<tbody>
+														{batchItems.map((item, idx) => (
+															<tr key={idx} className={item._error ? 'bg-red-50' : ''}>
+																<td className="border px-2 py-1">{item.username}</td>
+																<td className="border px-2 py-1">{item.roleLevel}</td>
+																<td className="border px-2 py-1">{item.name || '-'}</td>
+																<td className="border px-2 py-1">{item._error ? <span className="text-red-600">{item._error}</span> : <span className="text-green-600">✓</span>}</td>
+																<td className="border px-2 py-1"><button onClick={() => onRemoveBatchItem(idx)} className="text-red-600 hover:underline">删除</button></td>
+															</tr>
+														))}
+													</tbody>
+												</table>
+											</div>
+											<div className="flex gap-2">
+												<button onClick={onSubmitBatch} disabled={batchLoading || batchItems.filter(i => !i._error).length === 0} className="rounded bg-indigo-600 text-white px-3 py-2 text-sm disabled:bg-gray-400">{batchLoading ? '提交中...' : '提交'}</button>
+												<button onClick={() => { setBatchItems([]); setBatchResults(null) }} disabled={batchLoading} className="rounded bg-gray-300 px-3 py-2 text-sm">清空</button>
+											</div>
+										</>
+									)}
+
+									{/* 结果展示 */}
+									{batchResults && (
+										<div className="mt-4 p-3 border rounded bg-gray-50">
+											<div className="text-sm font-medium mb-2">导入结果: 成功 {batchResults.created} 个</div>
+											<div className="max-h-40 overflow-y-auto space-y-1">
+												{batchResults.results.map((r, idx) => (
+													<div key={idx} className={`text-xs p-1 rounded ${r.ok ? 'bg-green-100' : 'bg-red-100'}`}>
+														{r.username}: {r.ok ? `✓ ID=${r.id} 初始密码=${r.initialPassword}` : `✗ ${r.error?.code || r.error?.error || '失败'}`}
+													</div>
+												))}
+												{batchResults.skipped.map((s, idx) => (
+													<div key={`skip-${idx}`} className="text-xs p-1 rounded bg-yellow-100">
+														{s.username}: ⊘ {s.reason}
+													</div>
+												))}
+											</div>
+										</div>
+									)}
+
+									<div className="mt-5 sm:mt-6">
+										<button onClick={() => { setShowBatchModal(false); setBatchItems([]); setBatchResults(null) }} className="inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">关闭</button>
 									</div>
 								</Dialog.Panel>
 							</Transition.Child>

@@ -8,9 +8,29 @@ import { validatePasswordComplexity, generateStrongTemporaryPassword } from '../
 const prisma = new PrismaClient()
 export const usersRouter = Router()
 
-usersRouter.get('/', requireAuth, requireRole(5), async (_req, res) => {
+usersRouter.get('/', requireAuth, requireRole(5), async (req, res) => {
+	const page = req.query.page ? Number(req.query.page) : undefined
+	const pageSize = req.query.pageSize ? Number(req.query.pageSize) : undefined
+	
+	// 如果提供了分页参数，则返回分页结果
+	if (page !== undefined && pageSize !== undefined && Number.isInteger(page) && Number.isInteger(pageSize) && page > 0 && pageSize > 0) {
+		const skip = (page - 1) * pageSize
+		const [users, total] = await Promise.all([
+			(prisma as any).user.findMany({
+				select: { id: true, username: true, name: true, roleLevel: true, isActive: true, lastLoginAt: true, createdAt: true, updatedAt: true },
+				skip,
+				take: pageSize,
+				orderBy: { id: 'asc' }
+			}),
+			prisma.user.count()
+		])
+		return res.json({ items: users, total, page, pageSize })
+	}
+	
+	// 否则返回所有用户（兼容旧行为）
 	const users = await (prisma as any).user.findMany({
-		select: { id: true, username: true, name: true, roleLevel: true, isActive: true, lastLoginAt: true, createdAt: true, updatedAt: true }
+		select: { id: true, username: true, name: true, roleLevel: true, isActive: true, lastLoginAt: true, createdAt: true, updatedAt: true },
+		orderBy: { id: 'asc' }
 	})
 	res.json(users)
 })
@@ -99,7 +119,7 @@ usersRouter.post('/batch/delete', requireAuth, requireRole(5), async (req, res) 
 
 // POST /api/users/batch/reset-password - 批量重置密码
 usersRouter.post('/batch/reset-password', requireAuth, requireRole(5), async (req, res) => {
-	const { ids, newPassword } = req.body as { ids: number[], newPassword?: string }
+	const { ids } = req.body as { ids: number[] }
 	if (!Array.isArray(ids) || ids.length === 0) return sendError(res, 400, 'ids must be non-empty array', 'VALIDATION_ERROR')
 	
 	try {
@@ -107,37 +127,30 @@ usersRouter.post('/batch/reset-password', requireAuth, requireRole(5), async (re
 		const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } })
 		const existingIds = users.map(u => u.id)
 		
-		if (newPassword) {
-			// 统一设置密码（允许'password'作为特例）
-			if (newPassword !== 'password') {
-				const check = validatePasswordComplexity(newPassword)
-				if (!check.ok) return sendError(res, 400, 'Validation failed', 'WEAK_PASSWORD', { reasons: check.reasons })
-			}
-			const passwordHash = await bcrypt.hash(newPassword, 10)
-			const result = await prisma.user.updateMany({ where: { id: { in: existingIds } }, data: { passwordHash } })
-			// 审计日志
-			await prisma.auditLog.createMany({
-				data: existingIds.map(targetId => ({
-					userId: req.user!.userId,
-					action: 'batch_reset_password',
-					resource: 'user',
-					targetId,
-					result: 'success'
-				}))
-			})
-			return res.json({ updated: result.count })
-		} else {
-			// 为每个用户生成临时密码
-			const results: Array<{ id: number, temporaryPassword: string }> = []
-			for (const id of existingIds) {
-				const tempPw = generateStrongTemporaryPassword()
-				const passwordHash = await bcrypt.hash(tempPw, 10)
-				await prisma.user.update({ where: { id }, data: { passwordHash } })
-				await (prisma as any).auditLog.create({ data: { userId: req.user!.userId, action: 'batch_reset_password', resource: 'user', targetId: id, result: 'success' } })
-				results.push({ id, temporaryPassword: tempPw })
-			}
-			return res.json({ results })
-		}
+		// 统一重置为'password'（忽略任何传入的newPassword参数）
+		const plainPassword = 'password'
+		const passwordHash = await bcrypt.hash(plainPassword, 10)
+		await prisma.user.updateMany({ where: { id: { in: existingIds } }, data: { passwordHash } })
+		
+		// 审计日志
+		await prisma.auditLog.createMany({
+			data: existingIds.map(targetId => ({
+				userId: req.user!.userId,
+				action: 'batch_reset_password',
+				resource: 'user',
+				targetId,
+				result: 'success'
+			}))
+		})
+		
+		// 返回每个用户的重置结果
+		const results = existingIds.map(id => ({
+			id,
+			ok: true,
+			newPassword: 'password'
+		}))
+		
+		return res.json({ results })
 	} catch (e: any) {
 		return sendError(res, 400, 'Batch password reset failed', 'VALIDATION_ERROR', { detail: e.message })
 	}
@@ -165,7 +178,156 @@ usersRouter.post('/batch/assets', requireAuth, requireRole(5), async (req, res) 
 	}
 })
 
+// POST /api/users/batch - 批量创建用户
+usersRouter.post('/batch', requireAuth, requireRole(5), async (req, res) => {
+	const { items } = req.body as { items: Array<{ username: string, roleLevel: number, name?: string }> }
+	
+	// 验证基础格式
+	if (!Array.isArray(items) || items.length === 0) {
+		return sendError(res, 400, 'items must be non-empty array', 'VALIDATION_ERROR')
+	}
+	if (items.length > 1000) {
+		return sendError(res, 400, 'items.length must be <= 1000', 'VALIDATION_ERROR')
+	}
+	
+	// 验证每条数据格式
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i]
+		if (!item.username || typeof item.username !== 'string') {
+			return sendError(res, 400, `items[${i}].username is required`, 'VALIDATION_ERROR')
+		}
+		if (!Number.isInteger(item.roleLevel) || item.roleLevel < 1 || item.roleLevel > 5) {
+			return sendError(res, 400, `items[${i}].roleLevel must be 1..5`, 'VALIDATION_ERROR')
+		}
+	}
+	
+	// 同批内按username去重（保留首条）
+	const seen = new Set<string>()
+	const skipped: Array<{ username: string, reason: string }> = []
+	const uniqueItems: typeof items = []
+	for (const item of items) {
+		if (seen.has(item.username)) {
+			skipped.push({ username: item.username, reason: 'duplicate_in_batch' })
+		} else {
+			seen.add(item.username)
+			uniqueItems.push(item)
+		}
+	}
+	
+	// 逐条创建
+	const results: Array<{ username: string, ok: boolean, id?: number, initialPassword?: string, error?: { code: string, details: any } }> = []
+	let created = 0
+	const defaultPasswordHash = await bcrypt.hash('password', 10)
+	
+	for (const item of uniqueItems) {
+		try {
+			// 检查username是否已存在
+			const existing = await prisma.user.findUnique({ where: { username: item.username } })
+			if (existing) {
+				results.push({
+					username: item.username,
+					ok: false,
+					error: { code: 'CONFLICT', details: { reason: 'username_exists' } }
+				})
+				continue
+			}
+			
+			// 创建用户
+			const user = await (prisma as any).user.create({
+				data: {
+					username: item.username,
+					passwordHash: defaultPasswordHash,
+					name: item.name || null,
+					roleLevel: item.roleLevel,
+					isActive: true
+				}
+			})
+			
+			// 审计日志
+			await (prisma as any).auditLog.create({
+				data: {
+					userId: req.user!.userId,
+					action: 'create_user',
+					resource: 'user',
+					targetId: user.id,
+					result: 'success'
+				}
+			})
+			
+			results.push({
+				username: item.username,
+				ok: true,
+				id: user.id,
+				initialPassword: 'password'
+			})
+			created++
+		} catch (e: any) {
+			results.push({
+				username: item.username,
+				ok: false,
+				error: { code: 'INTERNAL_ERROR', details: { message: e.message } }
+			})
+		}
+	}
+	
+	return res.json({ created, results, skipped })
+})
+
 // ==================== 单个用户操作路由 ====================
+
+// POST /api/users - 创建单个用户
+usersRouter.post('/', requireAuth, requireRole(5), async (req, res) => {
+	const { username, roleLevel, name } = req.body as { username: string, roleLevel: number, name?: string }
+	
+	// 验证
+	if (!username || typeof username !== 'string') {
+		return sendError(res, 400, 'username is required', 'VALIDATION_ERROR', { fields: ['username'] })
+	}
+	if (!Number.isInteger(roleLevel) || roleLevel < 1 || roleLevel > 5) {
+		return sendError(res, 400, 'roleLevel must be 1..5', 'VALIDATION_ERROR', { fields: ['roleLevel'] })
+	}
+	
+	try {
+		// 检查username是否已存在
+		const existing = await prisma.user.findUnique({ where: { username } })
+		if (existing) {
+			return sendError(res, 409, 'Username already exists', 'CONFLICT', { reason: 'username_exists' })
+		}
+		
+		// 创建用户
+		const defaultPasswordHash = await bcrypt.hash('password', 10)
+		const user = await (prisma as any).user.create({
+			data: {
+				username,
+				passwordHash: defaultPasswordHash,
+				name: name || null,
+				roleLevel,
+				isActive: true
+			}
+		})
+		
+		// 审计日志
+		await (prisma as any).auditLog.create({
+			data: {
+				userId: req.user!.userId,
+				action: 'create_user',
+				resource: 'user',
+				targetId: user.id,
+				result: 'success'
+			}
+		})
+		
+		return res.json({
+			id: user.id,
+			username: user.username,
+			roleLevel: user.roleLevel,
+			name: user.name,
+			initialPassword: 'password'
+		})
+	} catch (e) {
+		return sendError(res, 500, 'Failed to create user', 'INTERNAL_ERROR')
+	}
+})
 
 usersRouter.patch('/:id/role', requireAuth, requireRole(5), async (req, res) => {
 	const id = Number(req.params.id)
@@ -184,25 +346,15 @@ usersRouter.patch('/:id/role', requireAuth, requireRole(5), async (req, res) => 
 usersRouter.post('/:id/reset-password', requireAuth, requireRole(5), async (req, res) => {
 	const id = Number(req.params.id)
 	if (!Number.isInteger(id)) return sendError(res, 400, 'Invalid id', 'VALIDATION_ERROR')
-	const body = (req.body ?? {}) as { newPassword?: string }
-	let responsePayload: any = { ok: true }
-	let plainPassword: string
-	if (body.newPassword) {
-		// 允许将新口令设置为 'password'（放宽复杂度校验，仅限管理员操作）
-		if (body.newPassword !== 'password') {
-			const check = validatePasswordComplexity(body.newPassword)
-			if (!check.ok) return sendError(res, 400, 'Validation failed', 'WEAK_PASSWORD', { reasons: check.reasons })
-		}
-		plainPassword = body.newPassword
-	} else {
-		plainPassword = generateStrongTemporaryPassword()
-		responsePayload = { temporaryPassword: plainPassword }
-	}
+	
+	// 统一重置为'password'（忽略任何传入的newPassword参数）
+	const plainPassword = 'password'
 	const passwordHash = await bcrypt.hash(plainPassword, 10)
+	
 	try {
 		await prisma.user.update({ where: { id }, data: { passwordHash } })
 		await (prisma as any).auditLog.create({ data: { userId: req.user!.userId, action: 'reset_password', resource: 'user', targetId: id, result: 'success' } })
-		return res.status(200).json(responsePayload)
+		return res.status(200).json({ ok: true, newPassword: 'password' })
 	} catch (e) {
 		return sendError(res, 404, 'User not found', 'NOT_FOUND')
 	}

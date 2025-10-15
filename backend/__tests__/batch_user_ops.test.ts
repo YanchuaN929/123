@@ -90,7 +90,7 @@ describe('Batch User Operations & Assets', () => {
 			ids.push(reg.body.id)
 		}
 		
-		// 批量重置密码（不指定newPassword，生成临时密码）
+		// 批量重置密码（统一重置为'password'）
 		const res = await adminAgent.post('/api/users/batch/reset-password').send({ ids })
 		if (res.status !== 200) console.log('[batch-reset-temp-200] error:', res.body)
 		expect(res.status).toBe(200)
@@ -99,8 +99,10 @@ describe('Batch User Operations & Assets', () => {
 		
 		res.body.results.forEach((r: any) => {
 			expect(r).toHaveProperty('id')
-			expect(r).toHaveProperty('temporaryPassword')
-			expect(r.temporaryPassword.length).toBeGreaterThan(8)
+			expect(r).toHaveProperty('ok')
+			expect(r).toHaveProperty('newPassword')
+			expect(r.ok).toBe(true)
+			expect(r.newPassword).toBe('password')
 		})
 	})
 
@@ -114,14 +116,21 @@ describe('Batch User Operations & Assets', () => {
 			ids.push(reg.body.id)
 		}
 		
-		// 批量重置密码（指定newPassword='password'）
+		// 批量重置密码（忽略newPassword参数，统一重置为'password'）
 		const res = await adminAgent.post('/api/users/batch/reset-password').send({
 			ids,
-			newPassword: 'password'
+			newPassword: 'ShouldBeIgnored123!'
 		})
 		expect(res.status).toBe(200)
-		expect(res.body).toHaveProperty('updated')
-		expect(res.body.updated).toBe(2)
+		expect(res.body).toHaveProperty('results')
+		expect(res.body.results.length).toBe(2)
+		
+		res.body.results.forEach((r: any) => {
+			expect(r).toHaveProperty('ok')
+			expect(r).toHaveProperty('newPassword')
+			expect(r.ok).toBe(true)
+			expect(r.newPassword).toBe('password')
+		})
 	})
 
 	it('assets-single-200-with-samples: 单用户资产查询返回详情', async () => {
